@@ -145,10 +145,17 @@ check("inline code immediately followed by inline dollar math", () => {
 });
 
 check("inline dollar math spanning a code span stays literal", () => {
-  const source = "Before $a `code` b$ after";
+  // Control: the same math body matches the inline $...$ regex without code.
+  const control = String.raw`Before $a \frac{1}{2} b$ after`;
+  assert.ok(
+    renderMathDelimiters(control).includes("katex"),
+    "fixture does not exercise inline dollar math",
+  );
+
+  const source = String.raw`Before $a \frac{1}{2} ` + "`code`" + String.raw` b$ after`;
   const math = renderMathDelimiters(source);
+  assert.equal(math, source, "crossing math match changed the source");
   assert.ok(math.includes("`code`"), "inline code changed");
-  assert.ok(math.includes("$a"), "crossing math match was not left literal");
   assert.ok(!math.includes("katex"), "crossing math match rendered");
   assert.ok(!math.includes("\u0000"), "placeholder leaked");
 });
