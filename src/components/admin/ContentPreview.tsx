@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { Pencil, X } from "lucide-react";
 import { md, mdBlock } from "@/lib/markdown";
+import { renderCodeBlockHtml } from "@/lib/code-block";
 import { formatDate } from "@/lib/format-date";
 import SafeImage from "@/components/ui/SafeImage";
 import type { ContentBlock } from "@/types";
@@ -9,11 +10,10 @@ import type { AIDraft } from "./AIDraftPanel";
 // ── Content preview ───────────────────────────────────
 // Renders a draft the way the live article pages do: same type hierarchy
 // (category → title → excerpt → author meta → intro → body → sections).
-// Code blocks run through the real markdown pipeline so the preview shows
-// the actual snippet. Other ContentBlocks are summarized inline instead of
-// running the full renderers (charts/3D need lifelike data; this preview
-// is about the prose and structure). The parent form swaps the editor out
-// for this in preview mode.
+// Code blocks use the same renderer as live pages. Other ContentBlocks are
+// summarized inline instead of running the full renderers (charts/3D need
+// lifelike data; this preview is about the prose and structure). The parent
+// form swaps the editor out for this in preview mode.
 
 interface ContentPreviewProps {
   draft: AIDraft;
@@ -41,31 +41,14 @@ function isBlock(v: string | object): v is ContentBlock {
   return typeof v !== "string" && "type" in v;
 }
 
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
-/** Render a code block with the same markdown pipeline as the live pages. */
-function codeBlockHtml(block: ContentBlock & { type: "code" }): string {
-  // Fence must be longer than any backtick run inside the snippet.
-  const runs = block.code.match(/`+/g) ?? [];
-  const fence = "`".repeat(Math.max(3, ...runs.map((run) => run.length + 1)));
-  const language = block.language?.trim() || "";
-  const label = block.filename
-    ? `<p class="font-sora text-xs text-on-surface-muted mb-xs">${escapeHtml(block.filename)}</p>`
-    : "";
-  return `${label}${mdBlock(`${fence}${language}\n${block.code}\n${fence}`)}`;
-}
-
 /** Render one mixed paragraph entry to markdown HTML. */
 function renderEntry(entry: string | object): string {
   if (typeof entry === "string") return mdBlock(entry);
   if (!isBlock(entry)) return "";
-  if (entry.type === "code") return codeBlockHtml(entry);
+  // Malformed model output can lack a code string; keep the safe summary.
+  if (entry.type === "code" && typeof entry.code === "string") {
+    return renderCodeBlockHtml(entry);
+  }
   const text = blockSummary(entry);
   return `<p class="preview-block-label">${text}</p>`;
 }

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import hljs from "highlight.js";
 import katex from "katex";
 import { X } from "lucide-react";
 import type { ContentBlock } from "@/types";
 import { mdBlock } from "@/lib/markdown";
+import { renderCodeBlockHtml } from "@/lib/code-block";
 import { useScrollLock } from "@/lib/useScrollLock";
 import HighlightRenderer from "@/components/ui/HighlightRenderer";
 import MarkdownHtml from "@/components/ui/MarkdownHtml";
@@ -301,37 +301,8 @@ export default function ContentBlocks({ blocks, firstDropCap, sectionIndex = 0, 
         return <ImageBlock key={idx} src={block.src} alt={block.alt} caption={block.caption} />;
       case "horizontalRule":
         return <hr key={idx} className="my-xxl border-0 h-px bg-gradient-to-r from-transparent via-border-default to-transparent" />;
-      case "code": {
-        const lang = (block.language || "plaintext").toLowerCase();
-        const highlighted = (() => {
-          try {
-            if (lang && hljs.getLanguage(lang)) {
-              return hljs.highlight(block.code, { language: lang }).value;
-            }
-            return hljs.highlightAuto(block.code).value;
-          } catch {
-            return block.code.replace(/</g, "&lt;").replace(/>/g, "&gt;");
-          }
-        })();
-        return (
-          <div key={idx} className="my-xxl rounded-lg overflow-hidden border border-border-default bg-surface-container-high">
-            <div className="flex items-center gap-sm px-xl py-sm bg-surface-container-high border-b border-border-default">
-              <div className="flex gap-xs">
-                <div className="w-3 h-3 rounded-full bg-error/50" />
-                <div className="w-3 h-3 rounded-full bg-accent-orange/50" />
-                <div className="w-3 h-3 rounded-full bg-secondary/50" />
-              </div>
-              {block.filename && <span className="ml-md font-sora text-xs text-on-surface-muted">{block.filename}</span>}
-              {block.language && <span className="ml-auto font-sora text-xs text-on-surface-muted">{block.language}</span>}
-            </div>
-            <div className="relative">
-              <pre className="overflow-x-auto p-xl text-sm leading-relaxed">
-                <code className={`hljs language-${lang}`} dangerouslySetInnerHTML={{ __html: highlighted }} />
-              </pre>
-            </div>
-          </div>
-        );
-      }
+      case "code":
+        return <div key={idx} dangerouslySetInnerHTML={{ __html: renderCodeBlockHtml(block) }} />;
       case "math":
         return <MathBlockSync key={idx} expression={block.expression} display={block.display} />;
       case "mermaid":
