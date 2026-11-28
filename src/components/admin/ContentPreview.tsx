@@ -1,6 +1,8 @@
 import { useMemo } from "react";
 import { Pencil, X } from "lucide-react";
 import { md, mdBlock } from "@/lib/markdown";
+import { renderCodeBlockHtml } from "@/lib/code-block";
+import { escapeHtml } from "@/lib/escape-html";
 import { formatDate } from "@/lib/format-date";
 import SafeImage from "@/components/ui/SafeImage";
 import type { ContentBlock } from "@/types";
@@ -9,10 +11,10 @@ import type { AIDraft } from "./AIDraftPanel";
 // ── Content preview ───────────────────────────────────
 // Renders a draft the way the live article pages do: same type hierarchy
 // (category → title → excerpt → author meta → intro → body → sections).
-// ContentBlocks beyond plain paragraphs are summarized inline instead of
-// running the full renderers (charts/3D need lifelike data; this preview
-// is about the prose and structure). The parent form swaps the editor out
-// for this in preview mode.
+// Code blocks use the same renderer as live pages. Other ContentBlocks are
+// summarized inline instead of running the full renderers (charts/3D need
+// lifelike data; this preview is about the prose and structure). The parent
+// form swaps the editor out for this in preview mode.
 
 interface ContentPreviewProps {
   draft: AIDraft;
@@ -44,7 +46,11 @@ function isBlock(v: string | object): v is ContentBlock {
 function renderEntry(entry: string | object): string {
   if (typeof entry === "string") return mdBlock(entry);
   if (!isBlock(entry)) return "";
-  const text = blockSummary(entry);
+  // Malformed model output can lack a code string; keep the safe summary.
+  if (entry.type === "code" && typeof entry.code === "string") {
+    return renderCodeBlockHtml(entry);
+  }
+  const text = escapeHtml(blockSummary(entry));
   return `<p class="preview-block-label">${text}</p>`;
 }
 
@@ -58,7 +64,7 @@ export default function ContentPreview({ draft, onBack }: ContentPreviewProps) {
         fragments.push(mdBlock(p));
       } else if (isBlock(p)) {
         if (p.type === "image") {
-          fragments.push(`<figure class="my-xxl rounded-lg overflow-hidden border border-border-default"><img src="${p.src.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}" alt="${(p.alt || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;")}" class="w-full" />${p.caption ? `<figcaption class="px-xl py-md font-dm-sans text-sm text-on-surface-muted italic bg-surface-container-low border-t border-border-default">${p.caption}</figcaption>` : ""}</figure>`);
+          fragments.push(`<figure class="my-xxl rounded-lg overflow-hidden border border-border-default"><img src="${p.src.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}" alt="${(p.alt || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;")}" class="w-full" />${p.caption ? `<figcaption class="px-xl py-md font-dm-sans text-sm text-on-surface-muted italic bg-surface-container-low border-t border-border-default">${escapeHtml(p.caption)}</figcaption>` : ""}</figure>`);
         } else {
           fragments.push(renderEntry(p));
         }
@@ -86,7 +92,7 @@ export default function ContentPreview({ draft, onBack }: ContentPreviewProps) {
         } else if (isBlock(p)) {
           flushText();
           if (p.type === "image") {
-            fragments.push(`<figure class="my-xxl rounded-lg overflow-hidden border border-border-default"><img src="${p.src.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}" alt="${(p.alt || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;")}" class="w-full" />${p.caption ? `<figcaption class="px-xl py-md font-dm-sans text-sm text-on-surface-muted italic bg-surface-container-low border-t border-border-default">${p.caption}</figcaption>` : ""}</figure>`);
+            fragments.push(`<figure class="my-xxl rounded-lg overflow-hidden border border-border-default"><img src="${p.src.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}" alt="${(p.alt || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;")}" class="w-full" />${p.caption ? `<figcaption class="px-xl py-md font-dm-sans text-sm text-on-surface-muted italic bg-surface-container-low border-t border-border-default">${escapeHtml(p.caption)}</figcaption>` : ""}</figure>`);
           } else {
             fragments.push(renderEntry(p));
           }
