@@ -33,6 +33,8 @@ interface CodeRange {
 
 /** True when a source line contains the token's line after container prefixes. */
 function lineMatches(sourceLine: string, rawLine: string): boolean {
+  // A blank code line may only consume a blank or container-prefix-only line.
+  if (rawLine.trim() === "") return /^[\s>]*$/.test(sourceLine);
   return sourceLine.endsWith(rawLine) || sourceLine.trimEnd().endsWith(rawLine.trimEnd());
 }
 
@@ -55,7 +57,8 @@ function findBlockRange(
   raw: string,
   from: number,
 ): CodeRange | null {
-  const rawLines = raw.split("\n");
+  // marked includes the newline after a block when content follows it.
+  const rawLines = raw.replace(/\r?\n$/, "").split("\n");
   for (let startLine = lineIndexAt(from, lineStarts); startLine < lines.length; startLine++) {
     if (!lineMatches(lines[startLine], rawLines[0])) continue;
     let endLine = startLine;
@@ -129,8 +132,12 @@ function collectCodeRanges(
  * substitution cannot rewrite snippets. marked's lexer decides what counts
  * as code, and the original text is restored verbatim before parsing.
  */
-function maskCodeRegions(text: string): { text: string; restore: (value: string) => string } {
-  const identity = { text, restore: (value: string) => value };
+function maskCodeRegions(text: string): {
+  text: string;
+  restore: (value: string) => string;
+  marker: string | null;
+} {
+  const identity = { text, restore: (value: string) => value, marker: null };
 
   // Cheap gate: skip the lexer unless the text can contain code at all.
   const mayHaveCode =
@@ -184,6 +191,7 @@ function maskCodeRegions(text: string): { text: string; restore: (value: string)
       }
       return out;
     },
+    marker,
   };
 }
 
@@ -206,9 +214,11 @@ export function renderMathDelimiters(text: string): string {
 
   const masked = maskCodeRegions(text);
   text = masked.text;
+  const crossesCode = (value: string) => masked.marker !== null && value.includes(masked.marker);
 
   // Block math first: $$...$$ (greedy across newlines)
   text = text.replace(/\$\$([\s\S]+?)\$\$/g, (_match, expr: string) => {
+    if (crossesCode(_match)) return _match;
     try {
       const html = katex.renderToString(expr.trim(), {
         displayMode: true,
@@ -230,6 +240,7 @@ export function renderMathDelimiters(text: string): string {
   // Use $$...$$ or \(...\) for those — they have no such guard and are
   // unambiguous.
   text = text.replace(/\\\[(?=[\s\S]*\\[a-zA-Z])([\s\S]+?)\\\]/g, (_match, expr: string) => {
+    if (crossesCode(_match)) return _match;
     try {
       const html = katex.renderToString(expr.trim(), {
         displayMode: true,
@@ -247,6 +258,7 @@ export function renderMathDelimiters(text: string): string {
   text = text.replace(
     /\\begin\{(equation\*?|align\*?|gather\*?|displaymath\*?)\}([\s\S]+?)\\end\{\1\}/g,
     (_match, _env: string, expr: string) => {
+      if (crossesCode(_match)) return _match;
       try {
         const html = katex.renderToString(expr.trim(), {
           displayMode: true,
@@ -261,6 +273,7 @@ export function renderMathDelimiters(text: string): string {
 
   // Inline math: \(...\)
   text = text.replace(/\\\(([\s\S]+?)\\\)/g, (_match, expr: string) => {
+    if (crossesCode(_match)) return _match;
     try {
       const html = katex.renderToString(expr.trim(), {
         displayMode: false,
@@ -287,6 +300,7 @@ export function renderMathDelimiters(text: string): string {
   text = text.replace(
     /(^|[^\\])\$(?![\s${])(?=[^$\n]*\\)([^$\n]*?[^\s$])\$(?!\d)/g,
     (match, lead: string, expr: string) => {
+      if (crossesCode(match)) return match;
       try {
         const html = katex.renderToString(expr.trim(), {
           displayMode: false,

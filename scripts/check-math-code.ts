@@ -26,17 +26,21 @@ function check(name: string, fn: () => void): void {
 function assertBlockCode(label: string, source: string): void {
   const math = renderMathDelimiters(source);
   assert.equal(math, source, `${label}: math pass changed the source`);
+  assert.ok(!math.includes("\u0000"), `${label}: placeholder leaked`);
   const html = marked.parse(math, { async: false }) as string;
   assert.ok(!html.includes("katex"), `${label}: KaTeX leaked into code`);
   assert.ok(!html.includes(`class="text-on-surface"`), `${label}: inline math leaked into code`);
+  assert.ok(!html.includes("\u0000"), `${label}: placeholder leaked into HTML`);
 }
 
 function assertInlineCode(label: string, source: string): void {
   const math = renderMathDelimiters(source);
   assert.equal(math, source, `${label}: math pass changed the source`);
+  assert.ok(!math.includes("\u0000"), `${label}: placeholder leaked`);
   const html = marked.parseInline(math, { async: false }) as string;
   assert.ok(!html.includes("katex"), `${label}: KaTeX leaked into code`);
   assert.ok(!html.includes(`class="text-on-surface"`), `${label}: inline math leaked into code`);
+  assert.ok(!html.includes("\u0000"), `${label}: placeholder leaked into HTML`);
 }
 
 check("fenced sed snippet", () =>
@@ -99,6 +103,46 @@ check("code dollars do not pair with prose math", () => {
   const math = renderMathDelimiters(source);
   assert.ok(math.includes(["```sh", "echo '$$", "```"].join("\n")), "code block changed");
   assert.ok(math.includes("katex"), "prose math did not render");
+});
+
+check("fence followed immediately by prose math", () => {
+  const source = ["```sh", "echo hi", "```", String.raw`Math \(a+b\) after`].join("\n");
+  const math = renderMathDelimiters(source);
+  assert.ok(math.includes("echo hi"), "code changed");
+  assert.ok(math.includes("katex"), "math after the fence did not render");
+  assert.ok(!math.includes("\u0000"), "placeholder leaked");
+});
+
+check("adjacent fenced blocks with math in each", () =>
+  assertBlockCode(
+    "adjacent fences",
+    ["```", "a $$x$$", "```", "```", "b $$y$$", "```"].join("\n"),
+  ),
+);
+
+check("indented code followed immediately by prose math", () => {
+  const source = [String.raw`    const s = "\(x\)";`, String.raw`Math \(a+b\) after`].join("\n");
+  const math = renderMathDelimiters(source);
+  assert.ok(math.includes(String.raw`\(x\)`), "indented code changed");
+  assert.ok(math.includes("katex"), "math after indented code did not render");
+  assert.ok(!math.includes("\u0000"), "placeholder leaked");
+});
+
+check("fence followed immediately by a table row with math", () => {
+  const source = ["```", "code", "```", "| A | B |", "|---|---|", String.raw`| \(x\) | y |`].join("\n");
+  const math = renderMathDelimiters(source);
+  assert.ok(math.includes("code"), "code changed");
+  assert.ok(math.includes("katex"), "math in the following table row did not render");
+  assert.ok(!math.includes("\u0000"), "placeholder leaked");
+});
+
+check("math spanning a masked block leaves the placeholder intact", () => {
+  const source = ["Before $$start", "", "```sh", "echo hi", "```", "", "end$$ after"].join("\n");
+  const math = renderMathDelimiters(source);
+  assert.ok(math.includes("echo hi"), "code changed");
+  assert.ok(math.includes("$$start"), "crossing math match was not left literal");
+  assert.ok(!math.includes("katex"), "crossing math match rendered");
+  assert.ok(!math.includes("\u0000"), "placeholder leaked");
 });
 
 check("math outside code still renders", () => {
