@@ -1,6 +1,10 @@
 import hljs from "highlight.js";
 import { escapeHtml } from "@/lib/escape-html";
 
+/** Classes on the code-block root element in both live pages and preview. */
+export const CODE_BLOCK_CLASS =
+  "my-xxl rounded-lg overflow-hidden border border-border-default bg-surface-container-high";
+
 /**
  * Fields accepted by the code-block renderer. Typed loosely because drafts
  * come from model JSON: fields may be missing or wrong-typed at runtime.
@@ -55,5 +59,5 @@ export function renderCodeBlockInnerHtml(block: CodeBlockFields): string {
 
 /** Full code-block markup for contexts that inject a whole HTML fragment. */
 export function renderCodeBlockHtml(block: CodeBlockFields): string {
-  return `<div class="my-xxl rounded-lg overflow-hidden border border-border-default bg-surface-container-high">${renderCodeBlockInnerHtml(block)}</div>`;
+  return `<div class="${CODE_BLOCK_CLASS}">${renderCodeBlockInnerHtml(block)}</div>`;
 }

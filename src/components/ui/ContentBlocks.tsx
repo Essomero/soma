@@ -4,7 +4,7 @@ import katex from "katex";
 import { X } from "lucide-react";
 import type { ContentBlock } from "@/types";
 import { mdBlock } from "@/lib/markdown";
-import { renderCodeBlockInnerHtml } from "@/lib/code-block";
+import { CODE_BLOCK_CLASS, renderCodeBlockInnerHtml } from "@/lib/code-block";
 import { useScrollLock } from "@/lib/useScrollLock";
 import HighlightRenderer from "@/components/ui/HighlightRenderer";
 import MarkdownHtml from "@/components/ui/MarkdownHtml";
@@ -305,7 +305,7 @@ export default function ContentBlocks({ blocks, firstDropCap, sectionIndex = 0, 
         return (
           <div
             key={idx}
-            className="my-xxl rounded-lg overflow-hidden border border-border-default bg-surface-container-high"
+            className={CODE_BLOCK_CLASS}
             dangerouslySetInnerHTML={{ __html: renderCodeBlockInnerHtml(block) }}
           />
         );
