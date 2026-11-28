@@ -17,19 +17,208 @@ function clean(html: string): string {
   return DOMPurify.sanitize(html, { ADD_ATTR: ["style"] });
 }
 
+type TokenLike = {
+  type?: string;
+  raw?: string;
+  tokens?: TokenLike[];
+  items?: TokenLike[];
+  header?: { tokens?: TokenLike[] }[];
+  rows?: { tokens?: TokenLike[] }[][];
+};
+
+interface CodeRange {
+  start: number;
+  end: number;
+}
+
+/** True when a source line contains the token's line after container prefixes. */
+function lineMatches(sourceLine: string, rawLine: string): boolean {
+  // A blank code line may only consume a blank or container-prefix-only line.
+  if (rawLine.trim() === "") return /^[\s>]*$/.test(sourceLine);
+  return sourceLine.endsWith(rawLine) || sourceLine.trimEnd().endsWith(rawLine.trimEnd());
+}
+
+/** Last line index whose start is <= offset. */
+function lineIndexAt(offset: number, lineStarts: number[]): number {
+  let low = 0;
+  let high = lineStarts.length - 1;
+  while (low <= high) {
+    const mid = (low + high) >> 1;
+    if (lineStarts[mid] <= offset) low = mid + 1;
+    else high = mid - 1;
+  }
+  return Math.max(0, high);
+}
+
+function findBlockRange(
+  lines: string[],
+  lineStarts: number[],
+  source: string,
+  raw: string,
+  from: number,
+): CodeRange | null {
+  // marked includes the newline after a block when content follows it.
+  const rawLines = raw.replace(/\r?\n$/, "").split("\n");
+  for (let startLine = lineIndexAt(from, lineStarts); startLine < lines.length; startLine++) {
+    if (!lineMatches(lines[startLine], rawLines[0])) continue;
+    let endLine = startLine;
+    let matched = true;
+    for (const rawLine of rawLines) {
+      if (endLine >= lines.length || !lineMatches(lines[endLine], rawLine)) {
+        matched = false;
+        break;
+      }
+      endLine += 1;
+    }
+    if (!matched) continue;
+    return {
+      start: lineStarts[startLine],
+      end: endLine < lineStarts.length ? lineStarts[endLine] : source.length,
+    };
+  }
+  return null;
+}
+
+/**
+ * Collect source ranges for code tokens in document order. Block tokens are
+ * matched line-by-line so blockquote and list prefixes do not hide a fence.
+ */
+function collectCodeRanges(
+  tokens: unknown,
+  lines: string[],
+  lineStarts: number[],
+  source: string,
+  cursor: { value: number },
+  out: CodeRange[],
+): void {
+  if (!Array.isArray(tokens)) return;
+  for (const value of tokens) {
+    if (!value || typeof value !== "object") continue;
+    const token = value as TokenLike;
+    if ((token.type === "code" || token.type === "codespan") && typeof token.raw === "string") {
+      let range: CodeRange | null = null;
+      if (token.type === "code") {
+        range = findBlockRange(lines, lineStarts, source, token.raw, cursor.value);
+      } else {
+        const at = source.indexOf(token.raw, cursor.value);
+        if (at !== -1) range = { start: at, end: at + token.raw.length };
+      }
+      if (range) {
+        out.push(range);
+        cursor.value = range.end;
+      }
+      continue;
+    }
+    collectCodeRanges(token.tokens, lines, lineStarts, source, cursor, out);
+    collectCodeRanges(token.items, lines, lineStarts, source, cursor, out);
+    if (Array.isArray(token.header)) {
+      for (const cell of token.header) {
+        collectCodeRanges(cell?.tokens, lines, lineStarts, source, cursor, out);
+      }
+    }
+    if (Array.isArray(token.rows)) {
+      for (const row of token.rows) {
+        if (!Array.isArray(row)) continue;
+        for (const cell of row) {
+          collectCodeRanges(cell?.tokens, lines, lineStarts, source, cursor, out);
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Replace fenced, indented, and inline code with placeholders so math
+ * substitution cannot rewrite snippets. marked's lexer decides what counts
+ * as code, and the original text is restored verbatim before parsing.
+ */
+function maskCodeRegions(text: string): {
+  text: string;
+  restore: (value: string) => string;
+  marker: string | null;
+} {
+  const identity = { text, restore: (value: string) => value, marker: null };
+
+  // Cheap gate: skip the lexer unless the text can contain code at all.
+  const mayHaveCode =
+    text.includes("`") ||
+    text.includes("~~~") ||
+    text.includes("    ") ||
+    text.includes("\t");
+  if (!mayHaveCode) return identity;
+
+  let tokens: unknown;
+  try {
+    tokens = marked.lexer(text);
+  } catch {
+    return identity;
+  }
+
+  const lines = text.split("\n");
+  const lineStarts: number[] = [];
+  let offset = 0;
+  for (const line of lines) {
+    lineStarts.push(offset);
+    offset += line.length + 1;
+  }
+
+  const ranges: CodeRange[] = [];
+  collectCodeRanges(tokens, lines, lineStarts, text, { value: 0 }, ranges);
+  if (ranges.length === 0) return identity;
+  ranges.sort((a, b) => a.start - b.start);
+
+  let marker = "\u0000";
+  while (text.includes(marker)) marker += "\u0000";
+
+  const originals: string[] = [];
+  let masked = "";
+  let cursor = 0;
+  for (const range of ranges) {
+    if (range.start < cursor) continue;
+    masked += text.slice(cursor, range.start) + `${marker}${originals.length}${marker}`;
+    originals.push(text.slice(range.start, range.end));
+    cursor = range.end;
+  }
+  if (originals.length === 0) return identity;
+  masked += text.slice(cursor);
+
+  return {
+    text: masked,
+    restore(value: string) {
+      let out = value;
+      for (let i = 0; i < originals.length; i++) {
+        out = out.split(`${marker}${i}${marker}`).join(originals[i]);
+      }
+      return out;
+    },
+    marker,
+  };
+}
+
 /**
  * Pre-render inline math \(...\) and block math $$...$$ into KaTeX HTML
  * before marked parses the string. This lets math flow inline within a
  * prose paragraph (no per-block breaks) and lets block equations sit
  * centered on their own line.
  *
+ * Code regions are masked first: math-looking text inside fenced, indented,
+ * or inline code must reach marked verbatim, not as KaTeX HTML.
+ *
  * Display math ($$...$$) gets wrapped in a <div> with a paragraph break
  * so marked treats it as a standalone block. Inline math \(...\) emits
  * a <span> that flows with surrounding markdown.
  */
-function renderMathDelimiters(text: string): string {
+export function renderMathDelimiters(text: string): string {
+  // No backslash or dollar means no supported math delimiter.
+  if (!text.includes("\\") && !text.includes("$")) return text;
+
+  const masked = maskCodeRegions(text);
+  text = masked.text;
+  const crossesCode = (value: string) => masked.marker !== null && value.includes(masked.marker);
+
   // Block math first: $$...$$ (greedy across newlines)
   text = text.replace(/\$\$([\s\S]+?)\$\$/g, (_match, expr: string) => {
+    if (crossesCode(_match)) return _match;
     try {
       const html = katex.renderToString(expr.trim(), {
         displayMode: true,
@@ -51,6 +240,7 @@ function renderMathDelimiters(text: string): string {
   // Use $$...$$ or \(...\) for those — they have no such guard and are
   // unambiguous.
   text = text.replace(/\\\[(?=[\s\S]*\\[a-zA-Z])([\s\S]+?)\\\]/g, (_match, expr: string) => {
+    if (crossesCode(_match)) return _match;
     try {
       const html = katex.renderToString(expr.trim(), {
         displayMode: true,
@@ -68,6 +258,7 @@ function renderMathDelimiters(text: string): string {
   text = text.replace(
     /\\begin\{(equation\*?|align\*?|gather\*?|displaymath\*?)\}([\s\S]+?)\\end\{\1\}/g,
     (_match, _env: string, expr: string) => {
+      if (crossesCode(_match)) return _match;
       try {
         const html = katex.renderToString(expr.trim(), {
           displayMode: true,
@@ -82,6 +273,7 @@ function renderMathDelimiters(text: string): string {
 
   // Inline math: \(...\)
   text = text.replace(/\\\(([\s\S]+?)\\\)/g, (_match, expr: string) => {
+    if (crossesCode(_match)) return _match;
     try {
       const html = katex.renderToString(expr.trim(), {
         displayMode: false,
@@ -108,6 +300,8 @@ function renderMathDelimiters(text: string): string {
   text = text.replace(
     /(^|[^\\])\$(?![\s${])(?=[^$\n]*\\)([^$\n]*?[^\s$])\$(?!\d)/g,
     (match, lead: string, expr: string) => {
+      // The lead can be a placeholder's closing marker when math follows code.
+      if (crossesCode(expr)) return match;
       try {
         const html = katex.renderToString(expr.trim(), {
           displayMode: false,
@@ -120,7 +314,7 @@ function renderMathDelimiters(text: string): string {
     },
   );
 
-  return text;
+  return masked.restore(text);
 }
 
 marked.use({
