@@ -128,6 +128,31 @@ check("indented code followed immediately by prose math", () => {
   assert.ok(!math.includes("\u0000"), "placeholder leaked");
 });
 
+check("fence immediately followed by inline dollar math", () => {
+  const source = ["```sh", "echo hi", "```", String.raw`$a \frac{1}{2}$ done`].join("\n");
+  const math = renderMathDelimiters(source);
+  assert.ok(math.includes("echo hi"), "code changed");
+  assert.ok(math.includes("katex"), "inline dollar math after the fence did not render");
+  assert.ok(!math.includes("\u0000"), "placeholder leaked");
+});
+
+check("inline code immediately followed by inline dollar math", () => {
+  const source = "Use `x`" + String.raw`$a \frac{1}{2}$ done`;
+  const math = renderMathDelimiters(source);
+  assert.ok(math.includes("`x`"), "inline code changed");
+  assert.ok(math.includes("katex"), "inline dollar math after code did not render");
+  assert.ok(!math.includes("\u0000"), "placeholder leaked");
+});
+
+check("inline dollar math spanning a code span stays literal", () => {
+  const source = "Before $a `code` b$ after";
+  const math = renderMathDelimiters(source);
+  assert.ok(math.includes("`code`"), "inline code changed");
+  assert.ok(math.includes("$a"), "crossing math match was not left literal");
+  assert.ok(!math.includes("katex"), "crossing math match rendered");
+  assert.ok(!math.includes("\u0000"), "placeholder leaked");
+});
+
 check("fence followed immediately by a table row with math", () => {
   const source = ["```", "code", "```", "| A | B |", "|---|---|", String.raw`| \(x\) | y |`].join("\n");
   const math = renderMathDelimiters(source);

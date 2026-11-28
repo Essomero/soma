@@ -300,7 +300,8 @@ export function renderMathDelimiters(text: string): string {
   text = text.replace(
     /(^|[^\\])\$(?![\s${])(?=[^$\n]*\\)([^$\n]*?[^\s$])\$(?!\d)/g,
     (match, lead: string, expr: string) => {
-      if (crossesCode(match)) return match;
+      // The lead can be a placeholder's closing marker when math follows code.
+      if (crossesCode(expr)) return match;
       try {
         const html = katex.renderToString(expr.trim(), {
           displayMode: false,
