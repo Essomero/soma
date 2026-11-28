@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { Pencil, X } from "lucide-react";
 import { md, mdBlock } from "@/lib/markdown";
 import { renderCodeBlockHtml } from "@/lib/code-block";
+import { escapeHtml } from "@/lib/escape-html";
 import { formatDate } from "@/lib/format-date";
 import SafeImage from "@/components/ui/SafeImage";
 import type { ContentBlock } from "@/types";
@@ -49,7 +50,7 @@ function renderEntry(entry: string | object): string {
   if (entry.type === "code" && typeof entry.code === "string") {
     return renderCodeBlockHtml(entry);
   }
-  const text = blockSummary(entry);
+  const text = escapeHtml(blockSummary(entry));
   return `<p class="preview-block-label">${text}</p>`;
 }
 
@@ -63,7 +64,7 @@ export default function ContentPreview({ draft, onBack }: ContentPreviewProps) {
         fragments.push(mdBlock(p));
       } else if (isBlock(p)) {
         if (p.type === "image") {
-          fragments.push(`<figure class="my-xxl rounded-lg overflow-hidden border border-border-default"><img src="${p.src.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}" alt="${(p.alt || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;")}" class="w-full" />${p.caption ? `<figcaption class="px-xl py-md font-dm-sans text-sm text-on-surface-muted italic bg-surface-container-low border-t border-border-default">${p.caption}</figcaption>` : ""}</figure>`);
+          fragments.push(`<figure class="my-xxl rounded-lg overflow-hidden border border-border-default"><img src="${p.src.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}" alt="${(p.alt || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;")}" class="w-full" />${p.caption ? `<figcaption class="px-xl py-md font-dm-sans text-sm text-on-surface-muted italic bg-surface-container-low border-t border-border-default">${escapeHtml(p.caption)}</figcaption>` : ""}</figure>`);
         } else {
           fragments.push(renderEntry(p));
         }
@@ -91,7 +92,7 @@ export default function ContentPreview({ draft, onBack }: ContentPreviewProps) {
         } else if (isBlock(p)) {
           flushText();
           if (p.type === "image") {
-            fragments.push(`<figure class="my-xxl rounded-lg overflow-hidden border border-border-default"><img src="${p.src.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}" alt="${(p.alt || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;")}" class="w-full" />${p.caption ? `<figcaption class="px-xl py-md font-dm-sans text-sm text-on-surface-muted italic bg-surface-container-low border-t border-border-default">${p.caption}</figcaption>` : ""}</figure>`);
+            fragments.push(`<figure class="my-xxl rounded-lg overflow-hidden border border-border-default"><img src="${p.src.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}" alt="${(p.alt || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;")}" class="w-full" />${p.caption ? `<figcaption class="px-xl py-md font-dm-sans text-sm text-on-surface-muted italic bg-surface-container-low border-t border-border-default">${escapeHtml(p.caption)}</figcaption>` : ""}</figure>`);
           } else {
             fragments.push(renderEntry(p));
           }

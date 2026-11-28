@@ -1,4 +1,5 @@
 import hljs from "highlight.js";
+import { escapeHtml } from "@/lib/escape-html";
 
 /**
  * Fields accepted by the code-block renderer. Typed loosely because drafts
@@ -10,24 +11,17 @@ export interface CodeBlockFields {
   filename?: unknown;
 }
 
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
 /**
- * Render a code block to the markup used by live article pages.
+ * Render the inner markup (header + highlighted snippet) of a typed
+ * `{ type: "code" }` content block.
  *
- * This is the single code-block renderer: ContentBlocks renders it live and
- * ContentPreview renders it in the admin preview, so the two cannot drift.
- * It deliberately does not pass through markdown: mdBlock's math
- * preprocessing would rewrite `\(...\)`, `$$...$$`, and LaTeX inside a
- * snippet before the fence is parsed.
+ * Shared by ContentBlocks (live pages) and ContentPreview (admin). Prose
+ * strings that embed fenced code still go through marked in markdown.ts;
+ * this helper covers typed code blocks only. It deliberately does not pass
+ * through markdown: mdBlock's math preprocessing would rewrite `\(...\)`,
+ * `$$...$$`, and LaTeX inside a snippet before the fence is parsed.
  */
-export function renderCodeBlockHtml(block: CodeBlockFields): string {
+export function renderCodeBlockInnerHtml(block: CodeBlockFields): string {
   const code = typeof block.code === "string" ? block.code : "";
   const language = typeof block.language === "string" ? block.language.trim() : "";
   const filename = typeof block.filename === "string" ? block.filename.trim() : "";
@@ -45,8 +39,7 @@ export function renderCodeBlockHtml(block: CodeBlockFields): string {
     }
   })();
 
-  return `<div class="my-xxl rounded-lg overflow-hidden border border-border-default bg-surface-container-high">
-  <div class="flex items-center gap-sm px-xl py-sm bg-surface-container-high border-b border-border-default">
+  return `<div class="flex items-center gap-sm px-xl py-sm bg-surface-container-high border-b border-border-default">
     <div class="flex gap-xs">
       <div class="w-3 h-3 rounded-full bg-error/50"></div>
       <div class="w-3 h-3 rounded-full bg-accent-orange/50"></div>
@@ -57,6 +50,10 @@ export function renderCodeBlockHtml(block: CodeBlockFields): string {
   </div>
   <div class="relative">
     <pre class="overflow-x-auto p-xl text-sm leading-relaxed"><code class="hljs language-${lang}">${highlighted}</code></pre>
-  </div>
-</div>`;
+  </div>`;
+}
+
+/** Full code-block markup for contexts that inject a whole HTML fragment. */
+export function renderCodeBlockHtml(block: CodeBlockFields): string {
+  return `<div class="my-xxl rounded-lg overflow-hidden border border-border-default bg-surface-container-high">${renderCodeBlockInnerHtml(block)}</div>`;
 }

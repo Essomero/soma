@@ -4,7 +4,7 @@ import katex from "katex";
 import { X } from "lucide-react";
 import type { ContentBlock } from "@/types";
 import { mdBlock } from "@/lib/markdown";
-import { renderCodeBlockHtml } from "@/lib/code-block";
+import { renderCodeBlockInnerHtml } from "@/lib/code-block";
 import { useScrollLock } from "@/lib/useScrollLock";
 import HighlightRenderer from "@/components/ui/HighlightRenderer";
 import MarkdownHtml from "@/components/ui/MarkdownHtml";
@@ -302,7 +302,13 @@ export default function ContentBlocks({ blocks, firstDropCap, sectionIndex = 0, 
       case "horizontalRule":
         return <hr key={idx} className="my-xxl border-0 h-px bg-gradient-to-r from-transparent via-border-default to-transparent" />;
       case "code":
-        return <div key={idx} dangerouslySetInnerHTML={{ __html: renderCodeBlockHtml(block) }} />;
+        return (
+          <div
+            key={idx}
+            className="my-xxl rounded-lg overflow-hidden border border-border-default bg-surface-container-high"
+            dangerouslySetInnerHTML={{ __html: renderCodeBlockInnerHtml(block) }}
+          />
+        );
       case "math":
         return <MathBlockSync key={idx} expression={block.expression} display={block.display} />;
       case "mermaid":
