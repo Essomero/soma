@@ -9,7 +9,8 @@ import type { AIDraft } from "./AIDraftPanel";
 // ── Content preview ───────────────────────────────────
 // Renders a draft the way the live article pages do: same type hierarchy
 // (category → title → excerpt → author meta → intro → body → sections).
-// ContentBlocks beyond plain paragraphs are summarized inline instead of
+// Code blocks run through the real markdown pipeline so the preview shows
+// the actual snippet. Other ContentBlocks are summarized inline instead of
 // running the full renderers (charts/3D need lifelike data; this preview
 // is about the prose and structure). The parent form swaps the editor out
 // for this in preview mode.
@@ -40,10 +41,31 @@ function isBlock(v: string | object): v is ContentBlock {
   return typeof v !== "string" && "type" in v;
 }
 
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+/** Render a code block with the same markdown pipeline as the live pages. */
+function codeBlockHtml(block: ContentBlock & { type: "code" }): string {
+  // Fence must be longer than any backtick run inside the snippet.
+  const runs = block.code.match(/`+/g) ?? [];
+  const fence = "`".repeat(Math.max(3, ...runs.map((run) => run.length + 1)));
+  const language = block.language?.trim() || "";
+  const label = block.filename
+    ? `<p class="font-sora text-xs text-on-surface-muted mb-xs">${escapeHtml(block.filename)}</p>`
+    : "";
+  return `${label}${mdBlock(`${fence}${language}\n${block.code}\n${fence}`)}`;
+}
+
 /** Render one mixed paragraph entry to markdown HTML. */
 function renderEntry(entry: string | object): string {
   if (typeof entry === "string") return mdBlock(entry);
   if (!isBlock(entry)) return "";
+  if (entry.type === "code") return codeBlockHtml(entry);
   const text = blockSummary(entry);
   return `<p class="preview-block-label">${text}</p>`;
 }
