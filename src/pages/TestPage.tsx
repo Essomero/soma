@@ -86,7 +86,7 @@ import type {
   GuideContent,
   DocContent,
 } from "@/types";
-import { readModelPref, resolveDefaultModel, DEFAULT_MODEL_ID } from "@/lib/modelPref";
+import { readModelPref, writeModelPref, resolveDefaultModel, DEFAULT_MODEL_ID } from "@/lib/modelPref";
 
 interface ModelInfo {
   id: string;
@@ -399,6 +399,13 @@ export default function TestPage() {
   // No provider keys configured yet: AI actions stay visible but disabled,
   // with a message pointing at the fix, so nobody wonders where AI went.
   const aiUnavailable = !modelsReady || models.length === 0;
+
+  const chooseModel = (m: ModelInfo) => {
+    writeModelPref(m.id);
+    setSelectedModel(m.id);
+    setSelectedProvider(m.provider);
+    setModelMenuOpen(false);
+  };
 
   // Enforce session invalidation on tab departure
   useEffect(() => {
@@ -1715,10 +1722,7 @@ export default function TestPage() {
                                   <button
                                     key={m.id}
                                     type="button"
-                                    onClick={() => {
-                                      setSelectedModel(m.id);
-                                      setModelMenuOpen(false);
-                                    }}
+                                    onClick={() => chooseModel(m)}
                                     className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors ${
                                       m.id === selectedModel ? "text-brand font-bold" : "text-on-surface"
                                     }`}
@@ -1736,10 +1740,7 @@ export default function TestPage() {
                                   <button
                                     key={m.id}
                                     type="button"
-                                    onClick={() => {
-                                      setSelectedModel(m.id);
-                                      setModelMenuOpen(false);
-                                    }}
+                                    onClick={() => chooseModel(m)}
                                     className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors ${
                                       m.id === selectedModel ? "text-brand font-bold" : "text-on-surface"
                                     }`}
@@ -1757,10 +1758,7 @@ export default function TestPage() {
                                   <button
                                     key={m.id}
                                     type="button"
-                                    onClick={() => {
-                                      setSelectedModel(m.id);
-                                      setModelMenuOpen(false);
-                                    }}
+                                    onClick={() => chooseModel(m)}
                                     className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors ${
                                       m.id === selectedModel ? "text-brand font-bold" : "text-on-surface"
                                     }`}
@@ -1778,10 +1776,7 @@ export default function TestPage() {
                                   <button
                                     key={m.id}
                                     type="button"
-                                    onClick={() => {
-                                      setSelectedModel(m.id);
-                                      setModelMenuOpen(false);
-                                    }}
+                                    onClick={() => chooseModel(m)}
                                     className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors ${
                                       m.id === selectedModel ? "text-brand font-bold" : "text-on-surface"
                                     }`}
@@ -1798,11 +1793,7 @@ export default function TestPage() {
                                   <button
                                     key={`${m.provider}-${m.id}`}
                                     type="button"
-                                    onClick={() => {
-                                      setSelectedModel(m.id);
-                                      setSelectedProvider(m.provider);
-                                      setModelMenuOpen(false);
-                                    }}
+                                    onClick={() => chooseModel(m)}
                                     className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors ${
                                       m.id === selectedModel && m.provider === selectedProvider ? "text-brand font-bold" : "text-on-surface"
                                     }`}
@@ -1820,10 +1811,7 @@ export default function TestPage() {
                                   <button
                                     key={m.id}
                                     type="button"
-                                    onClick={() => {
-                                      setSelectedModel(m.id);
-                                      setModelMenuOpen(false);
-                                    }}
+                                    onClick={() => chooseModel(m)}
                                     className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors flex items-center justify-between ${
                                       m.id === selectedModel ? "text-brand font-bold" : "text-on-surface"
                                     }`}
@@ -1844,10 +1832,7 @@ export default function TestPage() {
                                   <button
                                     key={m.id}
                                     type="button"
-                                    onClick={() => {
-                                      setSelectedModel(m.id);
-                                      setModelMenuOpen(false);
-                                    }}
+                                    onClick={() => chooseModel(m)}
                                     className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors ${
                                       m.id === selectedModel ? "text-brand font-bold" : "text-on-surface"
                                     }`}

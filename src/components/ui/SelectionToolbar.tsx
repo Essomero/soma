@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { Highlighter, MessageSquare, X, Brain, Bot, ChevronDown } from "lucide-react";
 import Tooltip from "@/components/ui/Tooltip";
 import { SectionHeader } from "@/components/ui/SectionHeader";
+import { writeModelPref } from "@/lib/modelPref";
 import { TUTOR_MODES } from "../../../shared/tutor/modes.js";
 import type { TutorMode } from "../../../shared/tutor/modes.js";
 
@@ -127,6 +128,12 @@ export default function SelectionToolbar({
     setShowColors(false);
   }, [onHighlight]);
 
+  const chooseModel = (m: ModelInfo) => {
+    writeModelPref(m.id);
+    onAiModelChange?.(m.id, m.provider);
+    setShowModelMenu(false);
+  };
+
   if (!visible) return null;
 
   const toolbarY = Math.max(y - 40, 8);
@@ -232,13 +239,13 @@ export default function SelectionToolbar({
                   ce = models.filter(m => m.provider === "cerebras"),
                   st = models.filter(m => m.provider === "straitly");
                 return (<>
-                  {d.length > 0 && (<><SectionHeader label="DeepSeek" dotColor="#b8c3ff" />{d.map(m => <button key={`${m.provider}-${m.id}`} type="button" onClick={() => { onAiModelChange?.(m.id, m.provider); setShowModelMenu(false); }} className={`w-full text-left px-md py-xs font-sora text-[11px] hover:bg-surface-container transition-colors ${m.id === aiModel && (!aiProvider || m.provider === aiProvider) ? "text-brand font-medium" : "text-on-surface"}`}>{m.label}</button>)}</>)}
-                  {g.length > 0 && (<><SectionHeader label="Gemini" dotColor="#47e175" />{g.map(m => <button key={`${m.provider}-${m.id}`} type="button" onClick={() => { onAiModelChange?.(m.id, m.provider); setShowModelMenu(false); }} className={`w-full text-left px-md py-xs font-sora text-[11px] hover:bg-surface-container transition-colors flex items-center justify-between ${m.id === aiModel && (!aiProvider || m.provider === aiProvider) ? "text-brand font-medium" : "text-on-surface"}`}><span className="truncate mr-sm">{m.label}</span>{m.free && <span className="text-[9px] text-accent-orange flex-shrink-0">FREE</span>}</button>)}</>)}
-                  {gr.length > 0 && (<><SectionHeader label="Groq" dotColor="#fde68a" />{gr.map(m => <button key={`${m.provider}-${m.id}`} type="button" onClick={() => { onAiModelChange?.(m.id, m.provider); setShowModelMenu(false); }} className={`w-full text-left px-md py-xs font-sora text-[11px] hover:bg-surface-container transition-colors ${m.id === aiModel && (!aiProvider || m.provider === aiProvider) ? "text-brand font-medium" : "text-on-surface"}`}>{m.label}</button>)}</>)}
-                  {ce.length > 0 && (<><SectionHeader label="Cerebras" dotColor="#a78bfa" />{ce.map(m => <button key={`${m.provider}-${m.id}`} type="button" onClick={() => { onAiModelChange?.(m.id, m.provider); setShowModelMenu(false); }} className={`w-full text-left px-md py-xs font-sora text-[11px] hover:bg-surface-container transition-colors ${m.id === aiModel && (!aiProvider || m.provider === aiProvider) ? "text-brand font-medium" : "text-on-surface"}`}>{m.label}</button>)}</>)}
-                  {st.length > 0 && (<><SectionHeader label="Straitly" dotColor="#06B6D4" />{st.map(m => <button key={`${m.provider}-${m.id}`} type="button" onClick={() => { onAiModelChange?.(m.id, m.provider); setShowModelMenu(false); }} className={`w-full text-left px-md py-xs font-sora text-[11px] hover:bg-surface-container transition-colors ${m.id === aiModel && (!aiProvider || m.provider === aiProvider) ? "text-brand font-medium" : "text-on-surface"}`}>{m.label}</button>)}</>)}
-                  {o.filter(m => m.free).length > 0 && (<><SectionHeader label="OpenRouter · Free" dotColor="#fb923c" />{o.filter(m => m.free).map(m => <button key={`${m.provider}-${m.id}`} type="button" onClick={() => { onAiModelChange?.(m.id, m.provider); setShowModelMenu(false); }} className={`w-full text-left px-md py-xs font-sora text-[11px] hover:bg-surface-container transition-colors flex items-center justify-between ${m.id === aiModel && (!aiProvider || m.provider === aiProvider) ? "text-brand font-medium" : "text-on-surface"}`}><span className="truncate mr-sm">{m.label}</span>{m.free && <span className="text-[9px] text-accent-orange flex-shrink-0">FREE</span>}</button>)}</>)}
-                  {o.filter(m => !m.free).length > 0 && (<><SectionHeader label="OpenRouter · Paid" dotColor="#fb923c" />{o.filter(m => !m.free).map(m => <button key={`${m.provider}-${m.id}`} type="button" onClick={() => { onAiModelChange?.(m.id, m.provider); setShowModelMenu(false); }} className={`w-full text-left px-md py-xs font-sora text-[11px] hover:bg-surface-container transition-colors ${m.id === aiModel && (!aiProvider || m.provider === aiProvider) ? "text-brand font-medium" : "text-on-surface"}`}>{m.label}</button>)}</>)}
+                  {d.length > 0 && (<><SectionHeader label="DeepSeek" dotColor="#b8c3ff" />{d.map(m => <button key={`${m.provider}-${m.id}`} type="button" onClick={() => chooseModel(m)} className={`w-full text-left px-md py-xs font-sora text-[11px] hover:bg-surface-container transition-colors ${m.id === aiModel && (!aiProvider || m.provider === aiProvider) ? "text-brand font-medium" : "text-on-surface"}`}>{m.label}</button>)}</>)}
+                  {g.length > 0 && (<><SectionHeader label="Gemini" dotColor="#47e175" />{g.map(m => <button key={`${m.provider}-${m.id}`} type="button" onClick={() => chooseModel(m)} className={`w-full text-left px-md py-xs font-sora text-[11px] hover:bg-surface-container transition-colors flex items-center justify-between ${m.id === aiModel && (!aiProvider || m.provider === aiProvider) ? "text-brand font-medium" : "text-on-surface"}`}><span className="truncate mr-sm">{m.label}</span>{m.free && <span className="text-[9px] text-accent-orange flex-shrink-0">FREE</span>}</button>)}</>)}
+                  {gr.length > 0 && (<><SectionHeader label="Groq" dotColor="#fde68a" />{gr.map(m => <button key={`${m.provider}-${m.id}`} type="button" onClick={() => chooseModel(m)} className={`w-full text-left px-md py-xs font-sora text-[11px] hover:bg-surface-container transition-colors ${m.id === aiModel && (!aiProvider || m.provider === aiProvider) ? "text-brand font-medium" : "text-on-surface"}`}>{m.label}</button>)}</>)}
+                  {ce.length > 0 && (<><SectionHeader label="Cerebras" dotColor="#a78bfa" />{ce.map(m => <button key={`${m.provider}-${m.id}`} type="button" onClick={() => chooseModel(m)} className={`w-full text-left px-md py-xs font-sora text-[11px] hover:bg-surface-container transition-colors ${m.id === aiModel && (!aiProvider || m.provider === aiProvider) ? "text-brand font-medium" : "text-on-surface"}`}>{m.label}</button>)}</>)}
+                  {st.length > 0 && (<><SectionHeader label="Straitly" dotColor="#06B6D4" />{st.map(m => <button key={`${m.provider}-${m.id}`} type="button" onClick={() => chooseModel(m)} className={`w-full text-left px-md py-xs font-sora text-[11px] hover:bg-surface-container transition-colors ${m.id === aiModel && (!aiProvider || m.provider === aiProvider) ? "text-brand font-medium" : "text-on-surface"}`}>{m.label}</button>)}</>)}
+                  {o.filter(m => m.free).length > 0 && (<><SectionHeader label="OpenRouter · Free" dotColor="#fb923c" />{o.filter(m => m.free).map(m => <button key={`${m.provider}-${m.id}`} type="button" onClick={() => chooseModel(m)} className={`w-full text-left px-md py-xs font-sora text-[11px] hover:bg-surface-container transition-colors flex items-center justify-between ${m.id === aiModel && (!aiProvider || m.provider === aiProvider) ? "text-brand font-medium" : "text-on-surface"}`}><span className="truncate mr-sm">{m.label}</span>{m.free && <span className="text-[9px] text-accent-orange flex-shrink-0">FREE</span>}</button>)}</>)}
+                  {o.filter(m => !m.free).length > 0 && (<><SectionHeader label="OpenRouter · Paid" dotColor="#fb923c" />{o.filter(m => !m.free).map(m => <button key={`${m.provider}-${m.id}`} type="button" onClick={() => chooseModel(m)} className={`w-full text-left px-md py-xs font-sora text-[11px] hover:bg-surface-container transition-colors ${m.id === aiModel && (!aiProvider || m.provider === aiProvider) ? "text-brand font-medium" : "text-on-surface"}`}>{m.label}</button>)}</>)}
                 </>);
               })()}
             </div>
