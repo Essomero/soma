@@ -15,7 +15,7 @@ import { modeColor } from "@/lib/tutor/modeStyles";
 import { ThinkingSection } from "@/components/ui/ThinkingSection";
 import type { TutorMode } from "../../../shared/tutor/modes.js";
 import { collectPriorTurns } from "../../../shared/tutor/memory.js";
-import { readModelPref, writeModelPref, resolveDefaultModel, DEFAULT_MODEL_ID } from "@/lib/modelPref";
+import { readModelPref, readModelProviderPref, writeModelPref, resolveDefaultModel, DEFAULT_MODEL_ID } from "@/lib/modelPref";
 
 interface ModelInfo {
   id: string;
@@ -108,7 +108,7 @@ export default function InlineHighlights({
   const [inlineModels, setInlineModels] = useState<ModelInfo[]>(DEFAULT_MODELS);
   const [inlineAiReady, setInlineAiReady] = useState(false);
   const [inlineAiModel, setInlineAiModel] = useState<string>(() => readModelPref() || DEFAULT_MODEL_ID);
-  const [inlineAiProvider, setInlineAiProvider] = useState<string>("deepseek");
+  const [inlineAiProvider, setInlineAiProvider] = useState<string>(() => readModelProviderPref() || "deepseek");
   /** Accumulated reasoning/thinking content for draft comments (map: tempId → text). */
   const [thinkingDrafts, setThinkingDrafts] = useState<Map<number, string>>(new Map());
   const inlineModelMenuRef = useRef<HTMLDivElement>(null);
@@ -117,7 +117,7 @@ export default function InlineHighlights({
   const aiUnavailable = !inlineAiReady || inlineModels.length === 0;
 
   const chooseModel = (m: ModelInfo) => {
-    writeModelPref(m.id);
+    writeModelPref(m.id, m.provider);
     setInlineAiModel(m.id);
     setInlineAiProvider(m.provider);
     setInlineModelMenuOpen(false);
@@ -177,8 +177,7 @@ export default function InlineHighlights({
       setInlineModels(data.models ?? []);
       setInlineAiReady(true);
       if (data.models?.length) {
-        const targetId = resolveDefaultModel(data.models, inlineAiModel) ?? inlineAiModel;
-        const target = data.models.find((x: ModelInfo) => x.id === targetId);
+        const target = resolveDefaultModel(data.models, inlineAiModel, inlineAiProvider);
         if (target) {
           setInlineAiModel(target.id);
           setInlineAiProvider(target.provider);

@@ -129,7 +129,7 @@ export default function SelectionToolbar({
   }, [onHighlight]);
 
   const chooseModel = (m: ModelInfo) => {
-    writeModelPref(m.id);
+    writeModelPref(m.id, m.provider);
     onAiModelChange?.(m.id, m.provider);
     setShowModelMenu(false);
   };

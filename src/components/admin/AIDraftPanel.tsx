@@ -106,10 +106,10 @@ export default function AIDraftPanel({ onDraft, disabled, initialInput, defaultT
         if (list.length > 0) {
           // Priority: configured default → saved pref → first available
           const configuredDefault = configData?.defaultModel;
-          const pref = configuredDefault && list.some((m) => m.id === configuredDefault)
-            ? configuredDefault
-            : resolveDefaultModel(list, "deepseek-flash");
-          const m = pref ? list.find((x) => x.id === pref) : list[0];
+          const configured = configuredDefault
+            ? list.find((m) => m.id === configuredDefault)
+            : undefined;
+          const m = configured ?? resolveDefaultModel(list, "deepseek-flash");
           if (m) {
             setSelectedModel(m.id);
             setSelectedProvider(m.provider);

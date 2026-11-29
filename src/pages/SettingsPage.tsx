@@ -48,6 +48,8 @@ export default function SettingsPage() {
   const [defaultModelProvider, setDefaultModelProvider] = useState("");
   const defaultModelRef = useRef(defaultModel);
   defaultModelRef.current = defaultModel;
+  const defaultModelProviderRef = useRef(defaultModelProvider);
+  defaultModelProviderRef.current = defaultModelProvider;
 
   useEffect(() => {
     if (!isOwner) { setLoading(false); return; }
@@ -127,7 +129,7 @@ export default function SettingsPage() {
           if (match) setDefaultModelProvider(match.provider);
         }
       }
-      if (currentDefaultModel) writeModelPref(currentDefaultModel);
+      if (currentDefaultModel) writeModelPref(currentDefaultModel, defaultModelProviderRef.current || undefined);
       setKeyInputs({});
       setStatus({ ok: true, msg: "Settings saved." });
     } catch (e: unknown) {

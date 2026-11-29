@@ -13,7 +13,7 @@ import { toast } from "sonner";
 import { streamChat } from "@/lib/tutor/client";
 import { TUTOR_MODES } from "../../../shared/tutor/modes.js";
 import { modeColor } from "@/lib/tutor/modeStyles";
-import { readModelPref, writeModelPref, resolveDefaultModel, DEFAULT_MODEL_ID } from "@/lib/modelPref";
+import { readModelPref, readModelProviderPref, writeModelPref, resolveDefaultModel, DEFAULT_MODEL_ID } from "@/lib/modelPref";
 
 // ── Types ──────────────────────────────────────────
 
@@ -574,7 +574,7 @@ export default function Comments({ storySlug, storyContext, refreshSignal = 0 }:
   const [models, setModels] = useState<ModelInfo[]>(DEFAULT_MODELS);
   const [modelsReady, setModelsReady] = useState(false);
   const [aiModel, setAiModel] = useState<string>(() => readModelPref() || DEFAULT_MODEL_ID);
-  const [aiProvider, setAiProvider] = useState<string>("deepseek");
+  const [aiProvider, setAiProvider] = useState<string>(() => readModelProviderPref() || "deepseek");
 
   // Fetch available models.
   useEffect(() => {
@@ -584,8 +584,7 @@ export default function Comments({ storySlug, storyContext, refreshSignal = 0 }:
         setModels(data.models ?? []);
         setModelsReady(true);
         if (data.models?.length) {
-          const targetId = resolveDefaultModel(data.models, aiModel) ?? aiModel;
-          const target = data.models.find((x: ModelInfo) => x.id === targetId);
+          const target = resolveDefaultModel(data.models, aiModel, aiProvider);
           if (target) {
             setAiModel(target.id);
             setAiProvider(target.provider);
@@ -601,7 +600,7 @@ export default function Comments({ storySlug, storyContext, refreshSignal = 0 }:
   const [dropdownAlign, setDropdownAlign] = useState<"left" | "right" | "center">("left");
 
   const chooseModel = (m: ModelInfo) => {
-    writeModelPref(m.id);
+    writeModelPref(m.id, m.provider);
     setAiModel(m.id);
     setAiProvider(m.provider);
     setModelMenuOpen(false);

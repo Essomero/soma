@@ -43,7 +43,7 @@ import { useScrollLock } from "@/lib/useScrollLock";
 import { buildLessonIndex, resolveSectionAnchors, storyCodePrefix } from "@/lib/storyLinks";
 import SafeImage from "@/components/ui/SafeImage";
 import ContentTestButton from "@/components/ui/ContentTestButton";
-import { readModelPref, writeModelPref, resolveDefaultModel, DEFAULT_MODEL_ID } from "@/lib/modelPref";
+import { readModelPref, readModelProviderPref, writeModelPref, resolveDefaultModel, DEFAULT_MODEL_ID } from "@/lib/modelPref";
 
 interface ModelInfo {
   id: string;
@@ -341,7 +341,7 @@ export default function StoryPage() {
   const [inlineModels, setInlineModels] = useState<ModelInfo[]>(DEFAULT_MODELS);
   const [inlineAiReady, setInlineAiReady] = useState(false);
   const [inlineAiModel, setInlineAiModel] = useState<string>(() => readModelPref() || DEFAULT_MODEL_ID);
-  const [inlineAiProvider, setInlineAiProvider] = useState<string>("deepseek");
+  const [inlineAiProvider, setInlineAiProvider] = useState<string>(() => readModelProviderPref() || "deepseek");
   /** Accumulated reasoning/thinking content for draft comments (map: tempId → text). */
   const [thinkingDrafts, setThinkingDrafts] = useState<Map<number, string>>(new Map());
   const [inlineModelMenuOpen, setInlineModelMenuOpen] = useState(false);
@@ -351,7 +351,7 @@ export default function StoryPage() {
   const aiUnavailable = !inlineAiReady || inlineModels.length === 0;
 
   const chooseInlineModel = (m: ModelInfo) => {
-    writeModelPref(m.id);
+    writeModelPref(m.id, m.provider);
     setInlineAiModel(m.id);
     setInlineAiProvider(m.provider);
     setInlineModelMenuOpen(false);
@@ -410,8 +410,7 @@ export default function StoryPage() {
         setInlineModels(data.models ?? []);
         setInlineAiReady(true);
         if (data.models?.length) {
-          const targetId = resolveDefaultModel(data.models, inlineAiModel) ?? inlineAiModel;
-          const target = data.models.find((x: ModelInfo) => x.id === targetId);
+          const target = resolveDefaultModel(data.models, inlineAiModel, inlineAiProvider);
           if (target) {
             setInlineAiModel(target.id);
             setInlineAiProvider(target.provider);

@@ -86,7 +86,7 @@ import type {
   GuideContent,
   DocContent,
 } from "@/types";
-import { readModelPref, writeModelPref, resolveDefaultModel, DEFAULT_MODEL_ID } from "@/lib/modelPref";
+import { readModelPref, readModelProviderPref, writeModelPref, resolveDefaultModel, DEFAULT_MODEL_ID } from "@/lib/modelPref";
 
 interface ModelInfo {
   id: string;
@@ -171,7 +171,7 @@ export default function TestPage() {
   const [models, setModels] = useState<ModelInfo[]>(DEFAULT_MODELS);
   const [modelsReady, setModelsReady] = useState(false);
   const [selectedModel, setSelectedModel] = useState<string>(() => readModelPref() || DEFAULT_MODEL_ID);
-  const [selectedProvider, setSelectedProvider] = useState<string>("deepseek");
+  const [selectedProvider, setSelectedProvider] = useState<string>(() => readModelProviderPref() || "deepseek");
   const [isCustomAiModalOpen, setIsCustomAiModalOpen] = useState<boolean>(false);
   const [customAiConfig, setCustomAiConfig] = useState<CustomAiConfig>({});
   const [isEvaluating, setIsEvaluating] = useState<boolean>(false);
@@ -384,8 +384,7 @@ export default function TestPage() {
         setModelsReady(true);
         if (data.models?.length) {
           if (!customConfig?.model) {
-            const targetId = resolveDefaultModel(data.models, selectedModel) ?? selectedModel;
-            const target = data.models.find((m: ModelInfo) => m.id === targetId);
+            const target = resolveDefaultModel(data.models, selectedModel, selectedProvider);
             if (target) {
               setSelectedModel(target.id);
               setSelectedProvider(target.provider);
@@ -401,7 +400,7 @@ export default function TestPage() {
   const aiUnavailable = !modelsReady || models.length === 0;
 
   const chooseModel = (m: ModelInfo) => {
-    writeModelPref(m.id);
+    writeModelPref(m.id, m.provider);
     setSelectedModel(m.id);
     setSelectedProvider(m.provider);
     setModelMenuOpen(false);
@@ -515,7 +514,7 @@ export default function TestPage() {
 
       try {
         const selectedModelInfo = models.find((m) => m.id === selectedModel && m.provider === selectedProvider) || models.find((m) => m.id === selectedModel);
-        const provider = customAiConfig.provider || selectedProvider || selectedModelInfo?.provider;
+        const provider = customAiConfig.provider || selectedModelInfo?.provider || selectedProvider;
         const apiKey = customAiConfig.apiKey;
         const apiUrl = customAiConfig.apiUrl;
 
@@ -1724,7 +1723,7 @@ export default function TestPage() {
                                     type="button"
                                     onClick={() => chooseModel(m)}
                                     className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors ${
-                                      m.id === selectedModel ? "text-brand font-bold" : "text-on-surface"
+                                      m.id === selectedModel && m.provider === selectedProvider ? "text-brand font-bold" : "text-on-surface"
                                     }`}
                                   >
                                     {m.label}
@@ -1742,7 +1741,7 @@ export default function TestPage() {
                                     type="button"
                                     onClick={() => chooseModel(m)}
                                     className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors ${
-                                      m.id === selectedModel ? "text-brand font-bold" : "text-on-surface"
+                                      m.id === selectedModel && m.provider === selectedProvider ? "text-brand font-bold" : "text-on-surface"
                                     }`}
                                   >
                                     {m.label}
@@ -1760,7 +1759,7 @@ export default function TestPage() {
                                     type="button"
                                     onClick={() => chooseModel(m)}
                                     className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors ${
-                                      m.id === selectedModel ? "text-brand font-bold" : "text-on-surface"
+                                      m.id === selectedModel && m.provider === selectedProvider ? "text-brand font-bold" : "text-on-surface"
                                     }`}
                                   >
                                     {m.label}
@@ -1778,7 +1777,7 @@ export default function TestPage() {
                                     type="button"
                                     onClick={() => chooseModel(m)}
                                     className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors ${
-                                      m.id === selectedModel ? "text-brand font-bold" : "text-on-surface"
+                                      m.id === selectedModel && m.provider === selectedProvider ? "text-brand font-bold" : "text-on-surface"
                                     }`}
                                   >
                                     {m.label}
@@ -1813,7 +1812,7 @@ export default function TestPage() {
                                     type="button"
                                     onClick={() => chooseModel(m)}
                                     className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors flex items-center justify-between ${
-                                      m.id === selectedModel ? "text-brand font-bold" : "text-on-surface"
+                                      m.id === selectedModel && m.provider === selectedProvider ? "text-brand font-bold" : "text-on-surface"
                                     }`}
                                   >
                                     <span className="truncate mr-sm">{m.label}</span>
@@ -1834,7 +1833,7 @@ export default function TestPage() {
                                     type="button"
                                     onClick={() => chooseModel(m)}
                                     className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors ${
-                                      m.id === selectedModel ? "text-brand font-bold" : "text-on-surface"
+                                      m.id === selectedModel && m.provider === selectedProvider ? "text-brand font-bold" : "text-on-surface"
                                     }`}
                                   >
                                     {m.label}

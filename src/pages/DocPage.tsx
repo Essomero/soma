@@ -18,7 +18,7 @@ import { usePageMeta } from "@/hooks/usePageMeta";
 import SafeImage from "@/components/ui/SafeImage";
 import SourceNoteBanner from "@/components/admin/SourceNoteBanner";
 import ContentTestButton from "@/components/ui/ContentTestButton";
-import { readModelPref, resolveDefaultModel, DEFAULT_MODEL_ID } from "@/lib/modelPref";
+import { readModelPref, readModelProviderPref, resolveDefaultModel, DEFAULT_MODEL_ID } from "@/lib/modelPref";
 
 interface ModelInfo {
   id: string;
@@ -47,7 +47,7 @@ export default function DocPage() {
   const [inlineModels, setInlineModels] = useState<ModelInfo[]>(DEFAULT_MODELS);
   const [inlineAiReady, setInlineAiReady] = useState(false);
   const [inlineAiModel, setInlineAiModel] = useState<string>(() => readModelPref() || DEFAULT_MODEL_ID);
-  const [inlineAiProvider, setInlineAiProvider] = useState<string>("deepseek");
+  const [inlineAiProvider, setInlineAiProvider] = useState<string>(() => readModelProviderPref() || "deepseek");
 
   useEffect(() => {
     fetch("/api/models")
@@ -56,8 +56,7 @@ export default function DocPage() {
         setInlineModels(data.models ?? []);
         setInlineAiReady(true);
         if (data.models?.length) {
-          const targetId = resolveDefaultModel(data.models, inlineAiModel) ?? inlineAiModel;
-          const target = data.models.find((x: ModelInfo) => x.id === targetId);
+          const target = resolveDefaultModel(data.models, inlineAiModel, inlineAiProvider);
           if (target) {
             setInlineAiModel(target.id);
             setInlineAiProvider(target.provider);
