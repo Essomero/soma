@@ -177,11 +177,9 @@ async function handleConfigRoute(req, res) {
 
     const hasDefaultModelProvider =
       body.defaultModelProvider && typeof body.defaultModelProvider === "string" && !!body.defaultModelProvider.trim();
-    const providerAppliesToModel =
-      body.defaultModel === undefined || hasDefaultModel;
 
     if (body.defaultModelProvider !== undefined) {
-      if (hasDefaultModelProvider && providerAppliesToModel) {
+      if (hasDefaultModelProvider && hasDefaultModel) {
         stmts.push({
           type: "execute",
           stmt: {

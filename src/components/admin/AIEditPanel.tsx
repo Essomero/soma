@@ -3,7 +3,7 @@ import { Loader2, Sparkles, AlertCircle, Wand2, ChevronDown, Lightbulb, Mic } fr
 import { buildSystemPrompt } from "@/lib/admin-prompts";
 import Tooltip from "@/components/ui/Tooltip";
 import { ModelPicker } from "@/components/ui/ModelPicker";
-import { resolveDefaultModel } from "@/lib/modelPref";
+import { resolveDefaultModel, readModelPref, readModelProviderPref } from "@/lib/modelPref";
 
 interface ModelInfo {
   id: string;
@@ -152,7 +152,11 @@ export default function AIEditPanel({ currentJson, onUpdate, contentType }: AIEd
         setModelsReady(true);
         if (list.length > 0) {
           const configuredDefault = configData?.defaultModel;
-          const configuredProvider = configData?.defaultModelProvider;
+          const configuredProvider =
+            configData?.defaultModelProvider ||
+            (configuredDefault && configuredDefault === readModelPref()
+              ? readModelProviderPref()
+              : null);
           const configured = configuredDefault
             ? (configuredProvider
                 ? list.find((m) => m.id === configuredDefault && m.provider === configuredProvider)

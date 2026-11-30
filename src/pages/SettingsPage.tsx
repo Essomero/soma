@@ -60,19 +60,19 @@ export default function SettingsPage() {
     ]).then(([cfg, m]) => {
       setConfig(cfg);
       setDefaultModel(cfg.defaultModel || "");
-      // Prefer the stored provider, then the local pref for legacy configs,
-      // then the first id match.
-      if (cfg.defaultModel && m.models) {
+      // Seed the stored provider first, then refine with an exact model match.
+      // Never replace it with a guess when the model list is missing the model.
+      if (cfg.defaultModel) {
         const preferredProvider =
           cfg.defaultModelProvider ||
           (cfg.defaultModel === readModelPref() ? readModelProviderPref() : null);
-        const match =
-          (preferredProvider &&
-            m.models.find(
-              (x: ModelInfo) => x.id === cfg.defaultModel && x.provider === preferredProvider,
-            )) ||
-          m.models.find((x: ModelInfo) => x.id === cfg.defaultModel);
-        setDefaultModelProvider(match?.provider || "");
+        const modelList: ModelInfo[] = m.models || [];
+        const match = preferredProvider
+          ? modelList.find(
+              (x) => x.id === cfg.defaultModel && x.provider === preferredProvider,
+            )
+          : modelList.find((x) => x.id === cfg.defaultModel);
+        setDefaultModelProvider(preferredProvider || match?.provider || "");
       }
       setModels(m.models || []);
       setLoading(false);
@@ -138,15 +138,7 @@ export default function SettingsPage() {
         setConfig(fresh);
         if (fresh.defaultModel) {
           setDefaultModel(fresh.defaultModel);
-          const preferredProvider =
-            fresh.defaultModelProvider || defaultModelProviderRef.current || null;
-          const match =
-            (preferredProvider &&
-              models.find(
-                (m) => m.id === fresh.defaultModel && m.provider === preferredProvider,
-              )) ||
-            models.find((m) => m.id === fresh.defaultModel);
-          if (match) setDefaultModelProvider(match.provider);
+          setDefaultModelProvider(fresh.defaultModelProvider || "");
         }
       }
       if (currentDefaultModel) writeModelPref(currentDefaultModel, defaultModelProviderRef.current || undefined);
