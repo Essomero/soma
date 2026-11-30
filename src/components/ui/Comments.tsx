@@ -13,7 +13,7 @@ import { toast } from "sonner";
 import { streamChat } from "@/lib/tutor/client";
 import { TUTOR_MODES } from "../../../shared/tutor/modes.js";
 import { modeColor } from "@/lib/tutor/modeStyles";
-import { readModelPref, resolveDefaultModel, DEFAULT_MODEL_ID } from "@/lib/modelPref";
+import { readModelPref, readModelProviderPref, writeModelPref, resolveDefaultModel, DEFAULT_MODEL_ID } from "@/lib/modelPref";
 
 // ── Types ──────────────────────────────────────────
 
@@ -574,7 +574,7 @@ export default function Comments({ storySlug, storyContext, refreshSignal = 0 }:
   const [models, setModels] = useState<ModelInfo[]>(DEFAULT_MODELS);
   const [modelsReady, setModelsReady] = useState(false);
   const [aiModel, setAiModel] = useState<string>(() => readModelPref() || DEFAULT_MODEL_ID);
-  const [aiProvider, setAiProvider] = useState<string>("deepseek");
+  const [aiProvider, setAiProvider] = useState<string>(() => readModelProviderPref() || "deepseek");
 
   // Fetch available models.
   useEffect(() => {
@@ -584,8 +584,7 @@ export default function Comments({ storySlug, storyContext, refreshSignal = 0 }:
         setModels(data.models ?? []);
         setModelsReady(true);
         if (data.models?.length) {
-          const targetId = resolveDefaultModel(data.models, aiModel) ?? aiModel;
-          const target = data.models.find((x: ModelInfo) => x.id === targetId);
+          const target = resolveDefaultModel(data.models, aiModel, aiProvider);
           if (target) {
             setAiModel(target.id);
             setAiProvider(target.provider);
@@ -599,6 +598,13 @@ export default function Comments({ storySlug, storyContext, refreshSignal = 0 }:
   const modelMenuRef = useRef<HTMLDivElement>(null);
   const modelBtnRef = useRef<HTMLButtonElement>(null);
   const [dropdownAlign, setDropdownAlign] = useState<"left" | "right" | "center">("left");
+
+  const chooseModel = (m: ModelInfo) => {
+    writeModelPref(m.id, m.provider);
+    setAiModel(m.id);
+    setAiProvider(m.provider);
+    setModelMenuOpen(false);
+  };
 
   // Summarize state
   const [summarizing, setSummarizing] = useState(false);
@@ -1111,7 +1117,7 @@ export default function Comments({ storySlug, storyContext, refreshSignal = 0 }:
                         <>
                           <SectionHeader label="DeepSeek" dotColor="#b8c3ff" />
                           {deepseekModels.map(m => (
-                            <button key={`${m.provider}-${m.id}`} type="button" onClick={() => { setAiModel(m.id); setAiProvider(m.provider); setModelMenuOpen(false); }}
+                            <button key={`${m.provider}-${m.id}`} type="button" onClick={() => chooseModel(m)}
                               className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors ${m.id === aiModel && m.provider === aiProvider ? "text-brand font-medium" : "text-on-surface"}`}>
                               {m.label}
                             </button>
@@ -1122,7 +1128,7 @@ export default function Comments({ storySlug, storyContext, refreshSignal = 0 }:
                         <>
                           <SectionHeader label="Gemini" dotColor="#47e175" />
                           {geminiModels.map(m => (
-                            <button key={`${m.provider}-${m.id}`} type="button" onClick={() => { setAiModel(m.id); setAiProvider(m.provider); setModelMenuOpen(false); }}
+                            <button key={`${m.provider}-${m.id}`} type="button" onClick={() => chooseModel(m)}
                               className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors flex items-center justify-between ${m.id === aiModel && m.provider === aiProvider ? "text-brand font-medium" : "text-on-surface"}`}>
                               <span className="truncate mr-sm">{m.label}</span>
                               {m.free && <span className="text-[9px] text-accent-orange flex-shrink-0">FREE</span>}
@@ -1134,7 +1140,7 @@ export default function Comments({ storySlug, storyContext, refreshSignal = 0 }:
                         <>
                           <SectionHeader label="Groq" dotColor="#fde68a" />
                           {groqModels.map(m => (
-                            <button key={`${m.provider}-${m.id}`} type="button" onClick={() => { setAiModel(m.id); setAiProvider(m.provider); setModelMenuOpen(false); }}
+                            <button key={`${m.provider}-${m.id}`} type="button" onClick={() => chooseModel(m)}
                               className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors ${m.id === aiModel && m.provider === aiProvider ? "text-brand font-medium" : "text-on-surface"}`}>
                               {m.label}
                             </button>
@@ -1145,7 +1151,7 @@ export default function Comments({ storySlug, storyContext, refreshSignal = 0 }:
                         <>
                           <SectionHeader label="Cerebras" dotColor="#a78bfa" />
                           {cerebrasModels.map(m => (
-                            <button key={`${m.provider}-${m.id}`} type="button" onClick={() => { setAiModel(m.id); setAiProvider(m.provider); setModelMenuOpen(false); }}
+                            <button key={`${m.provider}-${m.id}`} type="button" onClick={() => chooseModel(m)}
                               className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors ${m.id === aiModel && m.provider === aiProvider ? "text-brand font-medium" : "text-on-surface"}`}>
                               {m.label}
                             </button>
@@ -1156,7 +1162,7 @@ export default function Comments({ storySlug, storyContext, refreshSignal = 0 }:
                         <>
                           <SectionHeader label="Straitly" dotColor="#06B6D4" />
                           {straitlyModels.map(m => (
-                            <button key={`${m.provider}-${m.id}`} type="button" onClick={() => { setAiModel(m.id); setAiProvider(m.provider); setModelMenuOpen(false); }}
+                            <button key={`${m.provider}-${m.id}`} type="button" onClick={() => chooseModel(m)}
                               className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors ${m.id === aiModel && m.provider === aiProvider ? "text-brand font-medium" : "text-on-surface"}`}>
                               {m.label}
                             </button>
@@ -1167,7 +1173,7 @@ export default function Comments({ storySlug, storyContext, refreshSignal = 0 }:
                         <>
                           <SectionHeader label="OpenRouter · Free" dotColor="#fb923c" />
                           {freeOR.map(m => (
-                            <button key={`${m.provider}-${m.id}`} type="button" onClick={() => { setAiModel(m.id); setAiProvider(m.provider); setModelMenuOpen(false); }}
+                            <button key={`${m.provider}-${m.id}`} type="button" onClick={() => chooseModel(m)}
                               className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors flex items-center justify-between ${m.id === aiModel && m.provider === aiProvider ? "text-brand font-medium" : "text-on-surface"}`}>
                               <span className="truncate mr-sm">{m.label}</span>
                               <span className="text-[9px] text-accent-orange flex-shrink-0">FREE</span>
@@ -1179,7 +1185,7 @@ export default function Comments({ storySlug, storyContext, refreshSignal = 0 }:
                         <>
                           <SectionHeader label="OpenRouter · Paid" dotColor="#fb923c" />
                           {paidOR.map(m => (
-                            <button key={`${m.provider}-${m.id}`} type="button" onClick={() => { setAiModel(m.id); setAiProvider(m.provider); setModelMenuOpen(false); }}
+                            <button key={`${m.provider}-${m.id}`} type="button" onClick={() => chooseModel(m)}
                               className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors ${m.id === aiModel && m.provider === aiProvider ? "text-brand font-medium" : "text-on-surface"}`}>
                               {m.label}
                             </button>

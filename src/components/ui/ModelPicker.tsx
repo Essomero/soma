@@ -162,7 +162,7 @@ export function ModelPicker({
   function commit(idx: number) {
     const m = flatOptions[idx];
     if (!m) return;
-    writeModelPref(m.id);
+    writeModelPref(m.id, m.provider);
     onChange(m.id, m.provider);
     setOpen(false);
   }
@@ -247,7 +247,7 @@ export function ModelPicker({
                     role="option"
                     aria-selected={isActive}
                     onClick={() => {
-                      writeModelPref(m.id);
+                      writeModelPref(m.id, m.provider);
                       onChange(m.id, m.provider);
                       setOpen(false);
                     }}

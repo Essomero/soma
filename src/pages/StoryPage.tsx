@@ -43,7 +43,7 @@ import { useScrollLock } from "@/lib/useScrollLock";
 import { buildLessonIndex, resolveSectionAnchors, storyCodePrefix } from "@/lib/storyLinks";
 import SafeImage from "@/components/ui/SafeImage";
 import ContentTestButton from "@/components/ui/ContentTestButton";
-import { readModelPref, resolveDefaultModel, DEFAULT_MODEL_ID } from "@/lib/modelPref";
+import { readModelPref, readModelProviderPref, writeModelPref, resolveDefaultModel, DEFAULT_MODEL_ID } from "@/lib/modelPref";
 
 interface ModelInfo {
   id: string;
@@ -341,7 +341,7 @@ export default function StoryPage() {
   const [inlineModels, setInlineModels] = useState<ModelInfo[]>(DEFAULT_MODELS);
   const [inlineAiReady, setInlineAiReady] = useState(false);
   const [inlineAiModel, setInlineAiModel] = useState<string>(() => readModelPref() || DEFAULT_MODEL_ID);
-  const [inlineAiProvider, setInlineAiProvider] = useState<string>("deepseek");
+  const [inlineAiProvider, setInlineAiProvider] = useState<string>(() => readModelProviderPref() || "deepseek");
   /** Accumulated reasoning/thinking content for draft comments (map: tempId → text). */
   const [thinkingDrafts, setThinkingDrafts] = useState<Map<number, string>>(new Map());
   const [inlineModelMenuOpen, setInlineModelMenuOpen] = useState(false);
@@ -349,6 +349,13 @@ export default function StoryPage() {
   // No provider keys configured yet: AI actions stay visible but disabled,
   // so readers learn the feature exists instead of wondering where it went.
   const aiUnavailable = !inlineAiReady || inlineModels.length === 0;
+
+  const chooseInlineModel = (m: ModelInfo) => {
+    writeModelPref(m.id, m.provider);
+    setInlineAiModel(m.id);
+    setInlineAiProvider(m.provider);
+    setInlineModelMenuOpen(false);
+  };
 
   // Pre-computed lookup maps for comment rendering (avoid .find() on every render)
   const modelLabels = useMemo(() => {
@@ -403,8 +410,7 @@ export default function StoryPage() {
         setInlineModels(data.models ?? []);
         setInlineAiReady(true);
         if (data.models?.length) {
-          const targetId = resolveDefaultModel(data.models, inlineAiModel) ?? inlineAiModel;
-          const target = data.models.find((x: ModelInfo) => x.id === targetId);
+          const target = resolveDefaultModel(data.models, inlineAiModel, inlineAiProvider);
           if (target) {
             setInlineAiModel(target.id);
             setInlineAiProvider(target.provider);
@@ -1583,7 +1589,7 @@ export default function StoryPage() {
                                 <>
                                   <SectionHeader label="DeepSeek" dotColor="#b8c3ff" />
                                   {deepseek.map(m => (
-                                    <button key={m.id} type="button" onClick={() => { setInlineAiModel(m.id); setInlineAiProvider(m.provider); setInlineModelMenuOpen(false); }}
+                                    <button key={m.id} type="button" onClick={() => chooseInlineModel(m)}
                                       className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors ${m.id === inlineAiModel ? "text-brand" : "text-on-surface"}`}>
                                       {m.label}
                                     </button>
@@ -1594,7 +1600,7 @@ export default function StoryPage() {
                                 <>
                                   <SectionHeader label="Gemini" dotColor="#47e175" />
                                   {gemini.map(m => (
-                                    <button key={m.id} type="button" onClick={() => { setInlineAiModel(m.id); setInlineAiProvider(m.provider); setInlineModelMenuOpen(false); }}
+                                    <button key={m.id} type="button" onClick={() => chooseInlineModel(m)}
                                       className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors flex items-center justify-between ${m.id === inlineAiModel ? "text-brand" : "text-on-surface"}`}>
                                       <span className="truncate mr-sm">{m.label}</span>
                                       {m.free && <span className="text-[9px] text-accent-orange flex-shrink-0">FREE</span>}
@@ -1606,7 +1612,7 @@ export default function StoryPage() {
                                 <>
                                   <SectionHeader label="Groq" dotColor="#fde68a" />
                                   {groq.map(m => (
-                                    <button key={m.id} type="button" onClick={() => { setInlineAiModel(m.id); setInlineAiProvider(m.provider); setInlineModelMenuOpen(false); }}
+                                    <button key={m.id} type="button" onClick={() => chooseInlineModel(m)}
                                       className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors ${m.id === inlineAiModel ? "text-brand" : "text-on-surface"}`}>
                                       {m.label}
                                     </button>
@@ -1617,7 +1623,7 @@ export default function StoryPage() {
                                 <>
                                   <SectionHeader label="Cerebras" dotColor="#a78bfa" />
                                   {cerebras.map(m => (
-                                    <button key={m.id} type="button" onClick={() => { setInlineAiModel(m.id); setInlineAiProvider(m.provider); setInlineModelMenuOpen(false); }}
+                                    <button key={m.id} type="button" onClick={() => chooseInlineModel(m)}
                                       className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors ${m.id === inlineAiModel ? "text-brand" : "text-on-surface"}`}>
                                       {m.label}
                                     </button>
@@ -1628,7 +1634,7 @@ export default function StoryPage() {
                                 <>
                                   <SectionHeader label="Straitly" dotColor="#06B6D4" />
                                   {straitly.map(m => (
-                                    <button key={`${m.provider}-${m.id}`} type="button" onClick={() => { setInlineAiModel(m.id); setInlineAiProvider(m.provider); setInlineModelMenuOpen(false); }}
+                                    <button key={`${m.provider}-${m.id}`} type="button" onClick={() => chooseInlineModel(m)}
                                       className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors ${m.id === inlineAiModel && m.provider === inlineAiProvider ? "text-brand font-medium" : "text-on-surface"}`}>
                                       {m.label}
                                     </button>
@@ -1639,7 +1645,7 @@ export default function StoryPage() {
                                 <>
                                   <SectionHeader label="OpenRouter · Free" dotColor="#fb923c" />
                                   {openrouter.filter(m => m.free).map(m => (
-                                    <button key={m.id} type="button" onClick={() => { setInlineAiModel(m.id); setInlineAiProvider(m.provider); setInlineModelMenuOpen(false); }}
+                                    <button key={m.id} type="button" onClick={() => chooseInlineModel(m)}
                                       className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors flex items-center justify-between ${m.id === inlineAiModel ? "text-brand" : "text-on-surface"}`}>
                                       <span className="truncate mr-sm">{m.label}</span>
                                       <span className="text-[9px] text-accent-orange flex-shrink-0">FREE</span>
@@ -1651,7 +1657,7 @@ export default function StoryPage() {
                                 <>
                                   <SectionHeader label="OpenRouter · Paid" dotColor="#fb923c" />
                                   {openrouter.filter(m => !m.free).map(m => (
-                                    <button key={m.id} type="button" onClick={() => { setInlineAiModel(m.id); setInlineAiProvider(m.provider); setInlineModelMenuOpen(false); }}
+                                    <button key={m.id} type="button" onClick={() => chooseInlineModel(m)}
                                       className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors ${m.id === inlineAiModel ? "text-brand" : "text-on-surface"}`}>
                                       {m.label}
                                     </button>
@@ -1766,13 +1772,13 @@ export default function StoryPage() {
                             ce = inlineModels.filter(m => m.provider === "cerebras"),
                             st = inlineModels.filter(m => m.provider === "straitly");
                           return (<>
-                            {d.length > 0 && (<><SectionHeader label="DeepSeek" dotColor="#b8c3ff" />{d.map(m => <button key={m.id} type="button" onClick={() => { setInlineAiModel(m.id); setInlineAiProvider(m.provider); setInlineModelMenuOpen(false); }} className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors ${m.id === inlineAiModel ? "text-brand" : "text-on-surface"}`}>{m.label}</button>)}</>)}
-                            {g.length > 0 && (<><SectionHeader label="Gemini" dotColor="#47e175" />{g.map(m => <button key={m.id} type="button" onClick={() => { setInlineAiModel(m.id); setInlineAiProvider(m.provider); setInlineModelMenuOpen(false); }} className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors flex items-center justify-between ${m.id === inlineAiModel ? "text-brand" : "text-on-surface"}`}><span className="truncate mr-sm">{m.label}</span>{m.free && <span className="text-[9px] text-accent-orange flex-shrink-0">FREE</span>}</button>)}</>)}
-                            {gr.length > 0 && (<><SectionHeader label="Groq" dotColor="#fde68a" />{gr.map(m => <button key={m.id} type="button" onClick={() => { setInlineAiModel(m.id); setInlineAiProvider(m.provider); setInlineModelMenuOpen(false); }} className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors ${m.id === inlineAiModel ? "text-brand" : "text-on-surface"}`}>{m.label}</button>)}</>)}
-                            {ce.length > 0 && (<><SectionHeader label="Cerebras" dotColor="#a78bfa" />{ce.map(m => <button key={m.id} type="button" onClick={() => { setInlineAiModel(m.id); setInlineAiProvider(m.provider); setInlineModelMenuOpen(false); }} className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors ${m.id === inlineAiModel ? "text-brand" : "text-on-surface"}`}>{m.label}</button>)}</>)}
-                            {st.length > 0 && (<><SectionHeader label="Straitly" dotColor="#06B6D4" />{st.map(m => <button key={`${m.provider}-${m.id}`} type="button" onClick={() => { setInlineAiModel(m.id); setInlineAiProvider(m.provider); setInlineModelMenuOpen(false); }} className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors ${m.id === inlineAiModel && m.provider === inlineAiProvider ? "text-brand font-medium" : "text-on-surface"}`}>{m.label}</button>)}</>)}
-                            {o.filter(m => m.free).length > 0 && (<><SectionHeader label="OpenRouter · Free" dotColor="#fb923c" />{o.filter(m => m.free).map(m => <button key={m.id} type="button" onClick={() => { setInlineAiModel(m.id); setInlineAiProvider(m.provider); setInlineModelMenuOpen(false); }} className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors flex items-center justify-between ${m.id === inlineAiModel ? "text-brand" : "text-on-surface"}`}><span className="truncate mr-sm">{m.label}</span>{m.free && <span className="text-[9px] text-accent-orange flex-shrink-0">FREE</span>}</button>)}</>)}
-                            {o.filter(m => !m.free).length > 0 && (<><SectionHeader label="OpenRouter · Paid" dotColor="#fb923c" />{o.filter(m => !m.free).map(m => <button key={m.id} type="button" onClick={() => { setInlineAiModel(m.id); setInlineAiProvider(m.provider); setInlineModelMenuOpen(false); }} className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors ${m.id === inlineAiModel ? "text-brand" : "text-on-surface"}`}>{m.label}</button>)}</>)}
+                            {d.length > 0 && (<><SectionHeader label="DeepSeek" dotColor="#b8c3ff" />{d.map(m => <button key={m.id} type="button" onClick={() => chooseInlineModel(m)} className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors ${m.id === inlineAiModel ? "text-brand" : "text-on-surface"}`}>{m.label}</button>)}</>)}
+                            {g.length > 0 && (<><SectionHeader label="Gemini" dotColor="#47e175" />{g.map(m => <button key={m.id} type="button" onClick={() => chooseInlineModel(m)} className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors flex items-center justify-between ${m.id === inlineAiModel ? "text-brand" : "text-on-surface"}`}><span className="truncate mr-sm">{m.label}</span>{m.free && <span className="text-[9px] text-accent-orange flex-shrink-0">FREE</span>}</button>)}</>)}
+                            {gr.length > 0 && (<><SectionHeader label="Groq" dotColor="#fde68a" />{gr.map(m => <button key={m.id} type="button" onClick={() => chooseInlineModel(m)} className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors ${m.id === inlineAiModel ? "text-brand" : "text-on-surface"}`}>{m.label}</button>)}</>)}
+                            {ce.length > 0 && (<><SectionHeader label="Cerebras" dotColor="#a78bfa" />{ce.map(m => <button key={m.id} type="button" onClick={() => chooseInlineModel(m)} className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors ${m.id === inlineAiModel ? "text-brand" : "text-on-surface"}`}>{m.label}</button>)}</>)}
+                            {st.length > 0 && (<><SectionHeader label="Straitly" dotColor="#06B6D4" />{st.map(m => <button key={`${m.provider}-${m.id}`} type="button" onClick={() => chooseInlineModel(m)} className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors ${m.id === inlineAiModel && m.provider === inlineAiProvider ? "text-brand font-medium" : "text-on-surface"}`}>{m.label}</button>)}</>)}
+                            {o.filter(m => m.free).length > 0 && (<><SectionHeader label="OpenRouter · Free" dotColor="#fb923c" />{o.filter(m => m.free).map(m => <button key={m.id} type="button" onClick={() => chooseInlineModel(m)} className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors flex items-center justify-between ${m.id === inlineAiModel ? "text-brand" : "text-on-surface"}`}><span className="truncate mr-sm">{m.label}</span>{m.free && <span className="text-[9px] text-accent-orange flex-shrink-0">FREE</span>}</button>)}</>)}
+                            {o.filter(m => !m.free).length > 0 && (<><SectionHeader label="OpenRouter · Paid" dotColor="#fb923c" />{o.filter(m => !m.free).map(m => <button key={m.id} type="button" onClick={() => chooseInlineModel(m)} className={`w-full text-left px-md py-sm font-sora text-xs hover:bg-surface-container transition-colors ${m.id === inlineAiModel ? "text-brand" : "text-on-surface"}`}>{m.label}</button>)}</>)}
                           </>);
                         })()}
                       </div>

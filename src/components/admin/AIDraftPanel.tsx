@@ -8,7 +8,7 @@ import { buildSystemPrompt, buildFormatPrompt, buildMetaPrompt } from "@/lib/adm
 import { FALLBACK_COVER } from "@/lib/utils";
 
 import { ModelPicker } from "@/components/ui/ModelPicker";
-import { resolveDefaultModel } from "@/lib/modelPref";
+import { resolveDefaultModel, readModelPref, readModelProviderPref } from "@/lib/modelPref";
 import type { ContentType } from "@/lib/admin-prompts";
 
 interface ModelInfo {
@@ -106,10 +106,17 @@ export default function AIDraftPanel({ onDraft, disabled, initialInput, defaultT
         if (list.length > 0) {
           // Priority: configured default → saved pref → first available
           const configuredDefault = configData?.defaultModel;
-          const pref = configuredDefault && list.some((m) => m.id === configuredDefault)
-            ? configuredDefault
-            : resolveDefaultModel(list, "deepseek-flash");
-          const m = pref ? list.find((x) => x.id === pref) : list[0];
+          const configuredProvider =
+            configData?.defaultModelProvider ||
+            (configuredDefault && configuredDefault === readModelPref()
+              ? readModelProviderPref()
+              : null);
+          const configured = configuredDefault
+            ? (configuredProvider
+                ? list.find((m) => m.id === configuredDefault && m.provider === configuredProvider)
+                : undefined) ?? list.find((m) => m.id === configuredDefault)
+            : undefined;
+          const m = configured ?? resolveDefaultModel(list, "deepseek-flash");
           if (m) {
             setSelectedModel(m.id);
             setSelectedProvider(m.provider);
