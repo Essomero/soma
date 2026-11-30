@@ -147,7 +147,10 @@ export default function OnboardingModal() {
       if (!skipKeyStep) {
         body.providers = { [selectedProvider]: apiKey.trim() };
       }
-      if (selectedModel) body.defaultModel = selectedModel;
+      if (selectedModel) {
+        body.defaultModel = selectedModel;
+        body.defaultModelProvider = selectedModelProvider || null;
+      }
       await fetch("/api/config", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },

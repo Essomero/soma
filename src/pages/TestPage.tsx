@@ -577,7 +577,7 @@ export default function TestPage() {
         setIsEvaluating(false);
       }
     },
-    [test, models, selectedModel, customAiConfig],
+    [test, models, selectedModel, selectedProvider, customAiConfig, sourceLookup],
   );
 
   // Timer countdown: driven by the frontier active question (furthest reached question).

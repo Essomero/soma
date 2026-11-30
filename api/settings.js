@@ -98,11 +98,16 @@ async function handleConfigRoute(req, res) {
     const { keys, sources } = await envKeysWithFallback();
 
     let defaultModel = null;
+    let defaultModelProvider = null;
     try {
       const rows = await query(
         `SELECT value FROM user_settings WHERE key = 'default_model'`,
       );
       if (rows.length > 0) defaultModel = rows[0].value;
+      const providerRows = await query(
+        `SELECT value FROM user_settings WHERE key = 'default_model_provider'`,
+      );
+      if (providerRows.length > 0) defaultModelProvider = providerRows[0].value;
     } catch {}
 
     const providers = {};
@@ -113,7 +118,7 @@ async function handleConfigRoute(req, res) {
       };
     }
 
-    return res.status(200).json({ providers, defaultModel });
+    return res.status(200).json({ providers, defaultModel, defaultModelProvider });
   }
 
   if (req.method === "PUT") {
@@ -147,8 +152,11 @@ async function handleConfigRoute(req, res) {
       }
     }
 
+    const hasDefaultModel =
+      body.defaultModel && typeof body.defaultModel === "string" && !!body.defaultModel.trim();
+
     if (body.defaultModel !== undefined) {
-      if (body.defaultModel && typeof body.defaultModel === "string" && body.defaultModel.trim()) {
+      if (hasDefaultModel) {
         stmts.push({
           type: "execute",
           stmt: {
@@ -165,6 +173,38 @@ async function handleConfigRoute(req, res) {
           },
         });
       }
+    }
+
+    const hasDefaultModelProvider =
+      body.defaultModelProvider && typeof body.defaultModelProvider === "string" && !!body.defaultModelProvider.trim();
+    const providerAppliesToModel =
+      body.defaultModel === undefined || hasDefaultModel;
+
+    if (body.defaultModelProvider !== undefined) {
+      if (hasDefaultModelProvider && providerAppliesToModel) {
+        stmts.push({
+          type: "execute",
+          stmt: {
+            sql: `INSERT INTO user_settings (key, value, updated_at) VALUES ('default_model_provider', ?, datetime('now'))
+                  ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+            args: [arg(body.defaultModelProvider.trim())],
+          },
+        });
+      } else {
+        stmts.push({
+          type: "execute",
+          stmt: {
+            sql: `DELETE FROM user_settings WHERE key = 'default_model_provider'`,
+          },
+        });
+      }
+    } else if (body.defaultModel !== undefined) {
+      stmts.push({
+        type: "execute",
+        stmt: {
+          sql: `DELETE FROM user_settings WHERE key = 'default_model_provider'`,
+        },
+      });
     }
 
     if (stmts.length > 0) {

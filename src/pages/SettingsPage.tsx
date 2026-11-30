@@ -5,7 +5,7 @@ import AccentBar from "@/components/ui/AccentBar";
 import { ModelPicker, type ModelInfo } from "@/components/ui/ModelPicker";
 import { usePageMeta } from "@/hooks/usePageMeta";
 import { useAuth } from "@/lib/AuthContext";
-import { writeModelPref } from "@/lib/modelPref";
+import { readModelPref, readModelProviderPref, writeModelPref } from "@/lib/modelPref";
 
 const PROVIDERS = [
   { id: "openrouter", label: "OpenRouter", docUrl: "https://openrouter.ai/keys" },
@@ -24,6 +24,7 @@ interface ProviderState {
 interface ConfigData {
   providers: Record<string, ProviderState>;
   defaultModel: string | null;
+  defaultModelProvider?: string | null;
 }
 
 export default function SettingsPage() {
@@ -59,11 +60,20 @@ export default function SettingsPage() {
     ]).then(([cfg, m]) => {
       setConfig(cfg);
       setDefaultModel(cfg.defaultModel || "");
-          // Derive provider from model list when config loads
-          if (cfg.defaultModel && m.models) {
-            const match = m.models.find((x: ModelInfo) => x.id === cfg.defaultModel);
-            if (match) setDefaultModelProvider(match.provider);
-          }
+      // Prefer the stored provider, then the local pref for legacy configs,
+      // then the first id match.
+      if (cfg.defaultModel && m.models) {
+        const preferredProvider =
+          cfg.defaultModelProvider ||
+          (cfg.defaultModel === readModelPref() ? readModelProviderPref() : null);
+        const match =
+          (preferredProvider &&
+            m.models.find(
+              (x: ModelInfo) => x.id === cfg.defaultModel && x.provider === preferredProvider,
+            )) ||
+          m.models.find((x: ModelInfo) => x.id === cfg.defaultModel);
+        setDefaultModelProvider(match?.provider || "");
+      }
       setModels(m.models || []);
       setLoading(false);
     }).catch(() => setLoading(false));
@@ -104,7 +114,10 @@ export default function SettingsPage() {
 
     const body: Record<string, unknown> = {};
     if (Object.keys(providers).length > 0) body.providers = providers;
-    if (currentDefaultModel) body.defaultModel = currentDefaultModel;
+    if (currentDefaultModel) {
+      body.defaultModel = currentDefaultModel;
+      body.defaultModelProvider = defaultModelProviderRef.current || null;
+    }
 
     try {
       const r = await fetch("/api/config", {
@@ -125,7 +138,14 @@ export default function SettingsPage() {
         setConfig(fresh);
         if (fresh.defaultModel) {
           setDefaultModel(fresh.defaultModel);
-          const match = models.find((m) => m.id === fresh.defaultModel);
+          const preferredProvider =
+            fresh.defaultModelProvider || defaultModelProviderRef.current || null;
+          const match =
+            (preferredProvider &&
+              models.find(
+                (m) => m.id === fresh.defaultModel && m.provider === preferredProvider,
+              )) ||
+            models.find((m) => m.id === fresh.defaultModel);
           if (match) setDefaultModelProvider(match.provider);
         }
       }
